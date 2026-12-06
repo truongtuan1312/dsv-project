@@ -52,7 +52,7 @@ Dash.register({
     // ---- layout: names | heatmap | bars ----
     const { g, innerW, innerH } = Dash.svg(chart,
       "Heatmap of medicines by receptor, shaded by binding strength, with a bar for the share of patients who felt sleepy",
-      { top: detail ? 46 : 40, right: 34, bottom: 22, left: detail ? 104 : 94 });
+      { top: detail ? 60 : 54, right: 34, bottom: 34, left: detail ? 104 : 94 });
     const heatW = Math.min(innerW * 0.6, SPOTS.length * (detail ? 92 : 56));
     const barX0 = heatW + 14, barW = innerW - barX0;
     const xCol = d3.scaleBand().range([0, heatW]).paddingInner(0.06);
@@ -62,20 +62,20 @@ Dash.register({
 
     // Column headers: spot name + link value + a small bar for the link.
     const heads = g.append("g").selectAll("g").data(SPOTS, (s) => s.key).join("g");
-    heads.append("text").attr("class", "panel-title").attr("text-anchor", "middle").attr("y", -26)
+    heads.append("text").attr("class", "panel-title").attr("text-anchor", "middle").attr("y", -38)
       .style("fill", (s) => (s.key === "h1" || s.key === "sert" ? s.color : COLORS.ink))
       .text((s) => (s.key === "h1" || s.key === "sert" ? s.name : s.sci));
-    heads.append("text").attr("class", "panel-sub link-val").attr("text-anchor", "middle").attr("y", -13);
-    g.append("text").attr("class", "panel-sub").attr("x", -6).attr("y", -13).attr("text-anchor", "end").text("link (0–1)");
-    heads.append("rect").attr("class", "link-bar").attr("y", -8).attr("height", 3).attr("fill", COLORS.ink);
+    heads.append("text").attr("class", "panel-sub link-val").attr("text-anchor", "middle").attr("y", -22);
+    g.append("text").attr("class", "panel-sub").attr("x", -6).attr("y", -22).attr("text-anchor", "end").text("link (0–1)");
+    heads.append("rect").attr("class", "link-bar").attr("y", -15).attr("height", 3).attr("fill", COLORS.ink);
 
     // Bar axis
     const barAxis = g.append("g").attr("class", "axis").attr("transform", `translate(${barX0},${innerH})`);
     g.append("g").attr("class", "grid").attr("transform", `translate(${barX0},${innerH})`)
       .call(d3.axisBottom(xBar).ticks(4).tickSize(-innerH).tickFormat(""));
-    const barTitle = g.append("text").attr("class", "panel-title").attr("x", barX0).attr("y", -26);
-    g.append("text").attr("class", "panel-sub").attr("x", barX0).attr("y", -13).text("% of patients (bar length)");
-    g.append("text").attr("class", "panel-sub").attr("x", 0).attr("y", innerH + 16)
+    const barTitle = g.append("text").attr("class", "panel-title").attr("x", barX0).attr("y", -38);
+    g.append("text").attr("class", "panel-sub").attr("x", barX0).attr("y", -22).text("% of patients (bar length)");
+    g.append("text").attr("class", "axis-label axis-dir").attr("x", 0).attr("y", innerH + 26)
       .text("Darker cell = binds more tightly");
 
     // One row group per medicine (keyed), so rows slide when the order changes.
