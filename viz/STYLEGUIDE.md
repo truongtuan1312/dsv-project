@@ -119,10 +119,10 @@ Renders as:
 
 | `type` | Tag shown | Use for |
 |---|---|---|
-| `holds` | ✓ What we found | what the data shows |
-| `fails` | ✗ What we didn't find | what we expected but the data does *not* show |
+| `holds` | ✓ Found | what the data shows |
+| `fails` | ✗ Didn't find | what we expected but the data does *not* show |
 | `exception` | ! Exceptions | named medicines that break the pattern (one bullet each) |
-| `caveat` | ⚠ Keep in mind | how much data, and its limits |
+| `caveat` | ⚠ In mind | how much data, and its limits |
 
 - Write 3–5 lines per view, and always include one `caveat`.
 - **Compute every number from `data`** inside `render()`. Never type a number in by hand.

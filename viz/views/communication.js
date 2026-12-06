@@ -75,14 +75,13 @@ Dash.register({
     bands.append("text").attr("class", "panel-sub").attr("x", -12).attr("y", yBand.bandwidth() / 2 + 10)
       .attr("text-anchor", "end").text((d) => `${byGroup(d.key).length} medicines`);
 
-    g.append("text").attr("class", "panel-title").attr("x", -12).attr("y", -8).attr("text-anchor", "end").text("Medicine group");
 
     // Axis + grid
     g.append("g").attr("class", "grid").attr("transform", `translate(0,${innerH})`)
       .call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(""));
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
       .call(d3.axisBottom(x).ticks(6).tickSizeOuter(0).tickFormat((d) => d + "%"));
-    const xLabel = g.append("text").attr("class", "axis-label").attr("x", innerW).attr("y", innerH + 28)
+    const xLabel = g.append("text").attr("class", "axis-label axis-dir").attr("x", innerW).attr("y", innerH + 30)
       .attr("text-anchor", "end");
 
     // Layers: typical-medicine line, dots, labels

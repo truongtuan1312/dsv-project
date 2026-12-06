@@ -66,7 +66,6 @@ Dash.register({
       .style("fill", (s) => (s.key === "h1" || s.key === "sert" ? s.color : COLORS.ink))
       .text((s) => (s.key === "h1" || s.key === "sert" ? s.name : s.sci));
     heads.append("text").attr("class", "panel-sub link-val").attr("text-anchor", "middle").attr("y", -13);
-    g.append("text").attr("class", "panel-title").attr("x", -6).attr("y", -26).attr("text-anchor", "end").text("Receptor");
     g.append("text").attr("class", "panel-sub").attr("x", -6).attr("y", -13).attr("text-anchor", "end").text("link (0–1)");
     heads.append("rect").attr("class", "link-bar").attr("y", -8).attr("height", 3).attr("fill", COLORS.ink);
 
