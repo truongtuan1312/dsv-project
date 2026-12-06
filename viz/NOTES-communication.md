@@ -16,8 +16,8 @@ Don't double-click `index.html`: the browser blocks `d3.csv` from `file://`, so 
 - **Audience:** non-experts (classmates, patients). **Task:** *compare* two things per drug: what the chemistry
   predicts and what patients report. It should also show *where the rule breaks*.
 - **Title:** says what is plotted and follows the Show switch. **Message (takeaways):** H1 predicts sleepiness, but only partly.
-- **Takeaways are a line-by-line list in plain language** (✓ What we found, ✗ What we didn't find, ! Exceptions,
-  ⚠ Keep in mind): a one-idea headline, then one bullet per fact, so each point can be read on its own. Technical figures (ρ) appear small in brackets.
+- **Takeaways are a line-by-line list in plain language** (✓ Found, ✗ Didn't find, ! Exceptions,
+  ⚠ In mind): a one-idea headline, then one bullet per fact, so each point can be read on its own. Technical figures (ρ) appear small in brackets.
   All numbers are computed in `render()`.
 - **The intro is split up:** the H1/SERT key sits once in the dashboard header (shared by all views), the
   question gets its own line, and "how to read" is a set of short chips.

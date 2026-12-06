@@ -260,7 +260,7 @@ const Dash = (() => {
   }
 
   // ---- takeaways (right-hand column) ----
-  const TK_LABEL = { holds: "✓ What we found", fails: "✗ What we didn't find", exception: "! Exceptions", caveat: "⚠ Keep in mind" };
+  const TK_LABEL = { holds: "✓ Found", fails: "✗ Didn't find", exception: "! Exceptions", caveat: "⚠ In mind" };
   // item = { type, text, points?: [...], stat? }. <b> for key numbers; stat = technical figure, shown small.
   // compact (overview): headline only. Full (single view): headline + bullets + stat.
   function renderTakeaways(sel, items, compact) {
