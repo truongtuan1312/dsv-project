@@ -92,13 +92,9 @@ Dash.register({
 
     // Hover anywhere on a row (transparent strip on top).
     const hits = rowG.append("rect").attr("class", "hover-surface").attr("x", -92).attr("width", innerW + 110);
-    const tipHtml = (d) => {
-      const o = METRICS[outcome];
-      const grips = SPOTS.filter((s) => Number.isFinite(d[s.key])).map((s) => `${s.sci} ${fmt.pKi(d[s.key])}`).join(" · ");
-      return `<strong>${d.drug}</strong><br>
-        ${Math.round(d[outcome])}% of patients ${o.label} <span class="sci">(from ${d[o.n]} reports)</span><br>
-        <span class="sci">Binding (pKi): ${grips}</span>`;
-    };
+    // Short stats card; plus the four other receptors this view shows.
+    const tipHtml = (d) => Dash.medTip(d, [["Other pKi", SPOTS.filter((s) => s.key !== "h1" && s.key !== "sert")
+      .map((s) => `${s.sci} ${Number.isFinite(d[s.key]) ? fmt.pKi(d[s.key]) : "–"}`).join(" · ")]]);
     Dash.hoverPin(hits, tipHtml);
 
     let outcome = metric;

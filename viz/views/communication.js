@@ -144,7 +144,8 @@ Dash.register({
         const text = d.drug + (detail && NOTES[d.drug] && m === "sedation" ? ` · ${NOTES[d.drug][0]}` : "");
         const el = labelLayer.append("text").datum(d).attr("y", ly).attr("dy", "0.35em")
           .attr("class", (NOTES[d.drug] ? "annot-label" : "dot-label") + " linked-label").text(text);
-        const lines = medLayer.selectAll("line").nodes().map((n) => n.getBBox());
+        // The line itself is ~0 px wide in getBBox, so pad it: names must keep clear of it.
+        const lines = medLayer.selectAll("line").nodes().map((n) => { const l = n.getBBox(); return { x: l.x - 5, y: l.y, width: l.width + 10, height: l.height }; });
         const fits = (b) => b.x >= -4 && b.x + b.width <= innerW + margin.right - 6
           && !data.some((o) => o !== d && Math.abs(x(xv(o)) - (b.x + b.width / 2)) < b.width / 2 + R
             && Math.abs(cy(o) - ly) < R + b.height / 2)
@@ -162,12 +163,7 @@ Dash.register({
       if (t) t.on("end", afterAll); else afterAll();
     }
 
-    Dash.hoverPin(dots, (d) => `<strong>${d.drug}</strong> <span class="sci">(${typeOf(d)})</span><br>
-      ${GROUPS.find((gr) => gr.key === d.group).label}<br>
-      ${Math.round(d.sedation)}% of patients felt sleepy <span class="sci">(from ${d.sedN} reports)</span><br>
-      ${Math.round(d.insomnia)}% had trouble sleeping <span class="sci">(from ${d.insN} reports)</span>` +
-      (NOTES[d.drug] ? `<br><em>${NOTES[d.drug][1]}</em>` : "") +
-      `<br><span class="sci">H1 pKi ${fmt.pKi(d.h1)} · SERT pKi ${fmt.pKi(d.sert)}</span>`);
+    Dash.hoverPin(dots, (d) => Dash.medTip(d, [["Type", typeOf(d)]].concat(NOTES[d.drug] ? [["Note", NOTES[d.drug][0]]] : [])));
 
     update(metric, false);
 
