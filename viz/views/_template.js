@@ -6,13 +6,14 @@
 Dash.register({
   id: "example",                 // ✏️ must match the file name; also the panel's place on the grid
   order: 99,                     // ✏️ 1 = development, 2 = confirmation, 3 = communication
-  kind: "Example",               // ✏️ shown in the panel kicker and the takeaway tabs
+  kind: "Plain name?",           // ✏️ short human name: shown in the top tabs and the takeaway tabs
+  stage: "Example",              // ✏️ Development | Confirmation | Communication: shown in the panel kicker
   owner: "Your Name (Student ID)",
-  title: "Medicines that press the brake harder make more people sleepy",   // ✏️ a CLAIM, max ~10 words
-  question: "Do medicines that press the brake harder leave more people sleepy?",  // ✏️ one sentence
+  title: (o) => `H1 binding vs. % of patients who ${o.label}`,   // ✏️ WHAT is plotted (x vs. y), not the finding
+  question: "Do medicines that bind H1 more tightly leave more people sleepy?",  // ✏️ one sentence
   howToRead: [                   // ✏️ 2–4 lines, shown under "How to read": [bold label, plain explanation]
     ["Each dot", "one medicine"],
-    ["Across", "how hard it presses the brake (grip)"],
+    ["Across", "how tightly it binds H1 (pKi)"],
     ["Up", "out of 100 patients, how many felt sleepy"],
   ],
   source: "Binding: PDSP K<sub>i</sub>. Side effects: SIDER 4.1.",
@@ -26,7 +27,7 @@ Dash.register({
     const data = Dash.complete(all, ["h1", "sedation", "insomnia"], "example");
 
     // 2. The SVG fills the panel. Pass your own margins if you need more room for labels.
-    const { g, innerW, innerH } = Dash.svg(chart, "Each medicine: how hard it presses the brake, and how many patients felt sleepy");
+    const { g, innerW, innerH } = Dash.svg(chart, "Each medicine: how tightly it binds H1, and how many patients felt sleepy");
 
     // 3. Scales and axes: sizes come from innerW / innerH, never fixed pixels. Rates start at 0.
     const x = d3.scaleLinear().domain(d3.extent(data, (d) => d.h1)).nice().range([0, innerW]);
@@ -35,17 +36,17 @@ Dash.register({
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`).call(d3.axisBottom(x));
     g.append("g").attr("class", "axis").call(d3.axisLeft(y).ticks(5).tickFormat((d) => d + "%"));
     g.append("text").attr("class", "axis-label").attr("x", innerW).attr("y", innerH + 28)
-      .attr("text-anchor", "end").text("presses the brake harder →");
+      .attr("text-anchor", "end").text("binds H1 more tightly →");
     const yLabel = g.append("text").attr("class", "axis-label").attr("x", -40).attr("y", -12);
 
-    // 4. Marks: colour = which pedal the medicine presses harder (Dash.groupColor). Never the outcome.
+    // 4. Marks: colour = whether the medicine binds H1 or SERT more (Dash.groupColor). Never the outcome.
     const dots = g.selectAll("circle").data(data, (d) => d.drug).join("circle")
       .attr("class", "dot").attr("r", 6).attr("cx", (d) => x(d.h1)).attr("fill", Dash.groupColor);
 
     // 5. Shared interaction: hover = tooltip + the same medicine lights up in EVERY view,
     //    click = keep it highlighted, Esc = clear. (Tiny dots: use Dash.hoverNearest instead.)
     Dash.hoverPin(dots, (d) =>
-      `<strong>${d.drug}</strong><br>${Math.round(d[metric])}% of patients ${METRICS[metric].label} <span class="sci">(from ${d[METRICS[metric].n]} reports)</span><br><span class="sci">Brake grip ${fmt.pKi(d.h1)}</span>`);
+      `<strong>${d.drug}</strong><br>${Math.round(d[metric])}% of patients ${METRICS[metric].label} <span class="sci">(from ${d[METRICS[metric].n]} reports)</span><br><span class="sci">H1 pKi ${fmt.pKi(d.h1)}</span>`);
 
     // 6. update(): called when the Show switch changes. Move marks with a keyed transition.
     function update(m, animate) {
@@ -63,7 +64,7 @@ Dash.register({
       update,
       takeaways: [
         { type: "holds", stat: `link strength ${fmt.rho(rho)} on a −1 to +1 scale`,
-          text: "The harder a medicine presses the brake, the more people feel sleepy.",
+          text: "The more tightly a medicine binds H1, the more people feel sleepy.",
           points: [`This shows up across <b>${data.length}</b> medicines.`] },
         { type: "caveat", text: "This is a pattern, not proof.",
           points: ["We only had a small number of medicines."] },

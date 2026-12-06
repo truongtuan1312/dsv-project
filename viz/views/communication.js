@@ -8,18 +8,19 @@
 Dash.register({
   id: "communication",
   order: 3,
-  kind: "Communication",
+  kind: "Who gets sleepy?",
+  stage: "Communication",
   owner: "Nguyen Thi Khanh Linh (ITDSIU25019)",
-  title: "Medicines that press the brake tend to make people sleepier, but not always",
-  question: "Do medicines that press the brake harder leave more people feeling sleepy?",
+  title: (o) => `% of patients who ${o.label}, by whether the medicine binds H1 or SERT more`,
+  question: "Do medicines that bind H1 more than SERT leave more people feeling sleepy?",
   howToRead: [
     ["Each dot", "one medicine"],
-    ["Rows", "medicines grouped by which pedal they press harder"],
+    ["Rows", "medicines grouped by which receptor they bind more tightly, H1 or SERT"],
     ["Across", "% of patients who felt sleepy (or had trouble sleeping: use the Show switch at the top)"],
     ["Black line", "the typical medicine in that group (groups of 3 or more)"],
-    ["Tip", "click a group name (e.g. Brake-heavy) to highlight those medicines in every view"],
+    ["Tip", "click a group name (e.g. Mostly H1) to highlight those medicines in every view"],
   ],
-  source: "For experts. Binding: PDSP K<sub>i</sub>, median pK<sub>i</sub> per drug–receptor; groups from pK<sub>i</sub>(H1) − pK<sub>i</sub>(SERT): above +0.5 = brake, below −0.5 = gas, otherwise balanced. Side effects: SIDER 4.1, MedDRA preferred terms, drug arm only, exact % reports (median across sources, highest matching term). Typical = median. Only drugs with H1 and SERT affinity and both rates are shown.",
+  source: "For experts. Binding: PDSP K<sub>i</sub>, median pK<sub>i</sub> per drug–receptor; groups from pK<sub>i</sub>(H1) − pK<sub>i</sub>(SERT): above +0.5 = mostly H1, below −0.5 = mostly SERT, otherwise about equal. Side effects: SIDER 4.1, MedDRA preferred terms, drug arm only, exact % reports (median across sources, highest matching term). Typical = median. Only drugs with H1 and SERT affinity and both rates are shown.",
 
   render({ chart, data: all, metric, detail }) {
     const { COLORS, fmt } = Dash;
@@ -27,9 +28,9 @@ Dash.register({
 
     // ---- groups: which pedal the medicine presses harder ----
     const GROUPS = [
-      { key: "brake", label: "Presses the brake harder", color: COLORS.brake },
-      { key: "balanced", label: "Presses both about equally", color: COLORS.neutral },
-      { key: "gas", label: "Presses the gas harder", color: COLORS.gas },
+      { key: "brake", label: "Binds H1 more tightly than SERT", color: COLORS.brake },
+      { key: "balanced", label: "Binds H1 and SERT about equally", color: COLORS.neutral },
+      { key: "gas", label: "Binds SERT more tightly than H1", color: COLORS.gas },
     ];
     data.forEach((d) => { d.group = Dash.groupOf(d); });   // shared rule: balance above +0.5 / below −0.5
     const byGroup = (k) => data.filter((d) => d.group === k);
@@ -43,15 +44,15 @@ Dash.register({
     const typeOf = (d) => TYPE[d.drug] || "antidepressant";
 
     const NOTES = {
-      Trazodone: ["sleepy for a different reason", "Makes people sleepy even though its pedals are balanced: it blocks other calming spots too."],
-      Clomipramine: ["presses both pedals hard", "The sleepiest medicine here: it presses the brake hard as well as the gas."],
-      Bupropion: ["keeps you awake another way", "Keeps people awake through a different brain chemical (dopamine), not the gas pedal."],
+      Trazodone: ["sleepy for a different reason", "Makes people sleepy even though it binds H1 and SERT about equally: it blocks other calming receptors too."],
+      Clomipramine: ["binds both H1 and SERT tightly", "The sleepiest medicine here: it binds H1 tightly as well as SERT."],
+      Bupropion: ["keeps you awake another way", "Keeps people awake through a different brain chemical (dopamine), not through SERT."],
     };
 
     // ---- layout ----
     const margin = { top: 24, right: 40, bottom: 32, left: 100 };
     const { g, innerW, innerH } = Dash.svg(chart,
-      "Medicines grouped by which pedal they press harder, placed by the percentage of patients who felt sleepy", margin);
+      "Medicines grouped by whether they bind H1 or SERT more tightly, placed by the percentage of patients who felt sleepy", margin);
     const yBand = d3.scaleBand().domain(GROUPS.map((d) => d.key)).range([0, innerH]).paddingInner(0.12);
     const maxPct = Math.ceil(d3.max(data, (d) => Math.max(d.sedation, d.insomnia)) / 10) * 10;
     const x = d3.scaleLinear().domain([0, maxPct]).range([0, innerW]);
@@ -64,7 +65,7 @@ Dash.register({
     const bands = g.append("g").selectAll("g").data(GROUPS).join("g")
       .attr("transform", (d) => `translate(0,${yBand(d.key)})`);
     bands.append("rect").attr("class", "band").attr("x", 0).attr("width", innerW).attr("height", yBand.bandwidth()).attr("rx", 6);
-    const SHORT = { brake: "Brake-heavy", balanced: "Balanced", gas: "Gas-heavy" };
+    const SHORT = { brake: "Mostly H1", balanced: "About equal", gas: "Mostly SERT" };
     // Group names are buttons: click to highlight that whole group in every view.
     bands.append("text").attr("class", "row-label clickable-label").attr("x", -12).attr("y", yBand.bandwidth() / 2 - 6)
       .attr("text-anchor", "end").style("fill", (d) => d.color)
@@ -73,6 +74,8 @@ Dash.register({
       .append("title").text("Click to highlight these medicines in every view");
     bands.append("text").attr("class", "panel-sub").attr("x", -12).attr("y", yBand.bandwidth() / 2 + 10)
       .attr("text-anchor", "end").text((d) => `${byGroup(d.key).length} medicines`);
+
+    g.append("text").attr("class", "panel-title").attr("x", -12).attr("y", -8).attr("text-anchor", "end").text("Medicine group");
 
     // Axis + grid
     g.append("g").attr("class", "grid").attr("transform", `translate(0,${innerH})`)
@@ -165,7 +168,7 @@ Dash.register({
       ${Math.round(d.sedation)}% of patients felt sleepy <span class="sci">(from ${d.sedN} reports)</span><br>
       ${Math.round(d.insomnia)}% had trouble sleeping <span class="sci">(from ${d.insN} reports)</span>` +
       (NOTES[d.drug] ? `<br><em>${NOTES[d.drug][1]}</em>` : "") +
-      `<br><span class="sci">Brake grip ${fmt.pKi(d.h1)} · gas grip ${fmt.pKi(d.sert)}</span>`);
+      `<br><span class="sci">H1 pKi ${fmt.pKi(d.h1)} · SERT pKi ${fmt.pKi(d.sert)}</span>`);
 
     update(metric, false);
 
@@ -185,30 +188,27 @@ Dash.register({
     return {
       update,
       takeaways: [
-        { type: "holds",
-          text: "Medicines that press the brake tend to make people sleepier.",
-          points: [`In a typical brake-heavy medicine, <b>${pct(d3.median(brake, sed))}</b> of patients felt sleepy.`,
-            `In a typical gas-heavy medicine, only <b>${pct(d3.median(gas, sed))}</b> did.`] },
         { type: "holds", stat: `link strength ${fmt.rho(rhoSed)} on a −1 to +1 scale`,
-          text: "But the groups overlap.",
-          points: [
-            ...(lowBrake.length ? [`${and(lowBrake)} press the brake, yet make fewer people sleepy than many gas-heavy medicines.`] : []),
-            ...(highGas.length ? [`${and(highGas)} ${highGas.length > 1 ? "press" : "presses"} the gas, yet ${highGas.length > 1 ? "make" : "makes"} more people sleepy than any brake-heavy medicine.`] : []),
+          text: 'Medicines that bind H1 more than SERT tend to make people sleepier<span class="soft">, but the two groups overlap.</span>',
+          points: [`In a typical mostly-H1 medicine, <b>${pct(d3.median(brake, sed))}</b> of patients felt sleepy.`,
+            `In a typical mostly-SERT medicine, only <b>${pct(d3.median(gas, sed))}</b> did.`,
+            ...(lowBrake.length ? [`${and(lowBrake)} lean to H1, yet make fewer people sleepy than many mostly-SERT medicines.`] : []),
+            ...(highGas.length ? [`${and(highGas)} ${highGas.length > 1 ? "lean" : "leans"} to SERT, yet ${highGas.length > 1 ? "make" : "makes"} more people sleepy than any mostly-H1 medicine.`] : []),
           ] },
         { type: "fails", stat: `link strength ${fmt.rho(rhoIns)}, weak`,
-          text: "Pressing the gas doesn't reliably keep people awake.",
-          points: [`Trouble sleeping is about as common in both groups (typical <b>${pct(d3.median(brake, ins))}</b> brake-heavy vs <b>${pct(d3.median(gas, ins))}</b> gas-heavy).`] },
+          text: "Binding SERT doesn't reliably cause trouble sleeping.",
+          points: [`Trouble sleeping is about as common in both groups (typical <b>${pct(d3.median(brake, ins))}</b> mostly H1 vs <b>${pct(d3.median(gas, ins))}</b> mostly SERT).`] },
         { type: "exception",
-          text: "Three medicines break the pattern.",
+          text: "Trazodone, Clomipramine and Bupropion break the pattern.",
           points: [
             "<b>Trazodone</b> makes people sleepy in a different way.",
-            "<b>Clomipramine</b> presses the brake hard as well as the gas.",
+            "<b>Clomipramine</b> binds H1 tightly as well as SERT.",
             "<b>Bupropion</b> keeps people awake through a different brain chemical.",
           ] },
         { type: "caveat",
           text: "This is a pattern, not proof.",
           points: [
-            `<b>${nAP} of ${brake.length}</b> brake-heavy medicines are antipsychotics, and <b>${nAD} of ${gas.length}</b> gas-heavy ones are antidepressants. The type of medicine, not the brake itself, may explain part of the difference.`,
+            `<b>${nAP} of ${brake.length}</b> mostly-H1 medicines are antipsychotics, and <b>${nAD} of ${gas.length}</b> mostly-SERT ones are antidepressants. The type of medicine, not H1 itself, may explain part of the difference.`,
             `We had full information for only <b>${data.length}</b> medicines, and ${fewReports} of them rest on just one or two patient reports.`,
           ] },
       ],

@@ -15,11 +15,11 @@ Don't double-click `index.html`: the browser blocks `d3.csv` from `file://`, so 
 ## 1. Task and audience
 - **Audience:** non-experts (classmates, patients). **Task:** *compare* two things per drug: what the chemistry
   predicts and what patients report. It should also show *where the rule breaks*.
-- **Message (title):** the H1 "brake" predicts sleepiness, but only partly.
+- **Title:** says what is plotted and follows the Show switch. **Message (takeaways):** H1 predicts sleepiness, but only partly.
 - **Takeaways are a line-by-line list in plain language** (✓ What we found, ✗ What we didn't find, ! Exceptions,
   ⚠ Keep in mind): a one-idea headline, then one bullet per fact, so each point can be read on its own. Technical figures (ρ) appear small in brackets.
   All numbers are computed in `render()`.
-- **The intro is split up:** the brake/gas key sits once in the dashboard header (shared by all views), the
+- **The intro is split up:** the H1/SERT key sits once in the dashboard header (shared by all views), the
   question gets its own line, and "how to read" is a set of short chips.
 
 ## 2. Design: grouped dot plot (changed from the earlier two-panel chart)
@@ -30,19 +30,19 @@ because the full message has three parts you only see when every medicine is sho
 **Why this form:**
 | Data | Mark | Channel |
 |---|---|---|
-| Which pedal (brake / balanced / gas) | row (band) | vertical position + colour (redundant) |
+| H1 or SERT (mostly H1 / about equal / mostly SERT) | row (band) | vertical position + colour (redundant) |
 | % felt sleepy (or trouble sleeping) | dot | horizontal position on one 0–50% axis |
 | Typical medicine per group (median, n ≥ 3) | black line | position |
 
-- Every dot sits on the same axis, so "brake-heavy medicines sit further right" is visible at a glance.
+- Every dot sits on the same axis, so "mostly-H1 medicines sit further right" is visible at a glance.
 - Colour only marks the group (what the medicine does), never the outcome, so it doesn't assume the
   conclusion. Outcomes switch with the Show switch at the top of the page.
-- The brake-vs-gas number (log units, meaningless to non-experts) is only used to form the groups. Cut-off ±0.5.
+- The H1-vs-SERT number (log units, meaningless to non-experts) is only used to form the groups. Cut-off ±0.5.
 - Names are drawn only where they fit (collision check with `getBBox`), exceptions first; every medicine
   is in the tooltip. In the single view the three exceptions also get a short note.
-- The median is used as the "typical" value so Clomipramine (50%) doesn't drag the gas group's average.
-- The medicine-type caveat: all brake-heavy medicines here are antipsychotics and all gas-heavy ones are
-  antidepressants, so type and pedal can't be separated with this data.
+- The median is used as the "typical" value so Clomipramine (50%) doesn't drag the SERT group's average.
+- The medicine-type caveat: all mostly-H1 medicines here are antipsychotics and all mostly-SERT ones are
+  antidepressants, so type and H1/SERT binding can't be separated with this data.
 - A dumbbell chart (both side effects per medicine) was tried and dropped: the dot plot makes the one
   message (groups differ but overlap) clearer. The dashboard still uses three forms: heatmap + bars,
   scatter + histogram, dot plot.
@@ -50,7 +50,7 @@ because the full message has three parts you only see when every medicine is sho
 ## 3. Interaction
 - Hover a dot → tooltip with both rates **and the number of reports behind each**, plus a note for the three
   exceptions; the medicine lights up in all three views. Click keeps it; Esc clears.
-- Click a group name ("Brake-heavy") → those medicines are highlighted in every view.
+- Click a group name ("Mostly H1") → those medicines are highlighted in every view.
 - The Show switch moves the dots and the typical lines with a keyed transition (`d => d.drug`).
 
 ## 4. Data fixes made before charting (in `src/`)
