@@ -50,7 +50,7 @@ Dash.register({
     };
 
     // ---- layout ----
-    const margin = { top: 24, right: 40, bottom: 32, left: 100 };
+    const margin = { top: 28, right: 40, bottom: 48, left: 104 };
     const { g, innerW, innerH } = Dash.svg(chart,
       "Medicines grouped by whether they bind H1 or SERT more tightly, placed by the percentage of patients who felt sleepy", margin);
     const yBand = d3.scaleBand().domain(GROUPS.map((d) => d.key)).range([0, innerH]).paddingInner(0.12);
@@ -81,7 +81,7 @@ Dash.register({
       .call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(""));
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
       .call(d3.axisBottom(x).ticks(6).tickSizeOuter(0).tickFormat((d) => d + "%"));
-    const xLabel = g.append("text").attr("class", "axis-label axis-dir").attr("x", innerW).attr("y", innerH + 30)
+    const xLabel = g.append("text").attr("class", "axis-label axis-dir").attr("x", innerW).attr("y", innerH + 34)
       .attr("text-anchor", "end");
 
     // Layers: typical-medicine line, dots, labels

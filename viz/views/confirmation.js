@@ -60,7 +60,7 @@ Dash.register({
     // ---- layout: scatter on the left, shuffle histogram on the right ----
     const { g, innerW, innerH } = Dash.svg(chart,
       "Left: each medicine's H1-versus-SERT binding balance and how many patients felt sleepy. Right: link strengths from random shuffles compared with the real one",
-      { top: 38, right: 14, bottom: 40, left: 40 });
+      { top: 46, right: 14, bottom: 42, left: 40 });
     const sw = innerW * 0.6, gap = 34, hw = innerW - sw - gap, hx = sw + gap;
     const R = 5.5;
 
@@ -69,15 +69,15 @@ Dash.register({
     const yMax = Math.ceil(d3.max(data, (d) => Math.max(d.sedation, d.insomnia)) / 10) * 10;
     const y = d3.scaleLinear().domain([0, yMax]).range([innerH, 0]);
 
-    g.append("text").attr("class", "panel-title").attr("y", -24).text("Real data");
+    g.append("text").attr("class", "panel-title").attr("y", -30).text("Real data");
     const yLabel = g.append("text").attr("class", "axis-label axis-dir").attr("y", -10);
     g.append("g").attr("class", "grid").call(d3.axisLeft(y).ticks(5).tickSize(-sw).tickFormat(""));
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
       .call(d3.axisBottom(x).ticks(5).tickSizeOuter(0).tickFormat((d) => (d > 0 ? "+" + d : d === 0 ? "0" : "−" + -d)));
     g.append("g").attr("class", "axis").call(d3.axisLeft(y).ticks(5).tickSizeOuter(0).tickFormat((d) => d + "%"));
     g.append("line").attr("class", "zero-line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 0).attr("y2", innerH);
-    g.append("text").attr("class", "axis-label axis-dir").attr("y", innerH + 32).style("fill", COLORS.gas).text("← binds SERT more");
-    g.append("text").attr("class", "axis-label axis-dir").attr("x", sw).attr("y", innerH + 32).style("fill", COLORS.brake)
+    g.append("text").attr("class", "axis-label axis-dir").attr("y", innerH + 34).style("fill", COLORS.gas).text("← binds SERT more");
+    g.append("text").attr("class", "axis-label axis-dir").attr("x", sw).attr("y", innerH + 34).style("fill", COLORS.brake)
       .attr("text-anchor", "end").text("binds H1 more →");
 
     // Brush first, so the dots stay on top and can still be pointed at.
@@ -107,16 +107,16 @@ Dash.register({
     // Histogram panel
     const hxScale = d3.scaleLinear().domain([-1, 1]).range([hx, hx + hw]);
     const hist = g.append("g");
-    g.append("text").attr("class", "panel-title").attr("x", hx).attr("y", -24).text("If it were just luck");
+    g.append("text").attr("class", "panel-title").attr("x", hx).attr("y", -30).text("If it were just luck");
     g.append("text").attr("class", "panel-sub").attr("x", hx).attr("y", -10).text("link in 5,000 random shuffles");
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
       .call(d3.axisBottom(hxScale).ticks(4).tickSizeOuter(0).tickFormat((d) => (d > 0 ? "+" : "") + d));
-    g.append("text").attr("class", "axis-label axis-dir").attr("x", hx + hw).attr("y", innerH + 32)
+    g.append("text").attr("class", "axis-label axis-dir").attr("x", hx + hw).attr("y", innerH + 34)
       .attr("text-anchor", "end").text("link strength →");
     const obsLine = g.append("line").attr("stroke", COLORS.ink).attr("stroke-width", 2);
     const obsLabel = g.append("text").attr("class", "panel-sub");
     const pLabel = g.append("text").attr("class", "panel-title").attr("x", hx).attr("y", 14);
-    const pSub = g.append("text").attr("class", "panel-sub").attr("x", hx).attr("y", 28);
+    const pSub = g.append("text").attr("class", "panel-sub").attr("x", hx).attr("y", 32);
 
     let outcome = metric;
     function update(m, animate) {
