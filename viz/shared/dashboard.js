@@ -144,7 +144,7 @@ const Dash = (() => {
   }
 
   // When a highlighted medicine is not drawn in a view, say so in that panel, and why.
-  const MISSING_WORDS = { h1: "brake grip", sert: "gas grip", sedation: "sleepiness rate", insomnia: "trouble-sleeping rate" };
+  const MISSING_WORDS = { h1: "H1 binding", sert: "SERT binding", sedation: "sleepiness rate", insomnia: "trouble-sleeping rate" };
   function missingFields(d, fields) {
     const f = fields.flatMap((k) => (k === "balance" ? ["h1", "sert"] : [k]));
     return [...new Set(f)].filter((k) => !Number.isFinite(d[k]) && MISSING_WORDS[k]).map((k) => MISSING_WORDS[k]);
@@ -221,12 +221,16 @@ const Dash = (() => {
   // Views listen to shared events: Dash.on("clear", fn). Re-renders replace the old listener.
   const on = (type, fn) => bus.on(`${type}.${current}`, fn);
 
+  // A title may be a function of the metric, so it can name the side effect being shown.
+  const titleOf = (v) => (typeof v.title === "function" ? v.title(METRICS[state.metric]) : v.title);
+
   function setMetric(m) {
     if (m === state.metric) return;
     state.metric = m;
     d3.selectAll("#metric-toggle button").classed("active", (o) => o.key === m);
     state.focus = null; hideTip();
     views.forEach((v) => v._update && v._update(m, true));
+    views.forEach((v) => d3.select(`#${v.id} .panel-claim`).attr("title", titleOf(v)).text(titleOf(v)));
     bus.call("metric", null, m);
     applyHighlight();
   }
@@ -317,8 +321,8 @@ const Dash = (() => {
     const head = s.append("header").attr("class", "panel-head");
     head.append("span").attr("class", "panel-num").text(i + 1);
     const t = head.append("div").attr("class", "panel-titles");
-    t.append("p").attr("class", "panel-kicker").text(`View ${i + 1} · ${v.kind}`);
-    t.append("h2").attr("class", "panel-claim").attr("title", v.title).text(v.title);
+    t.append("p").attr("class", "panel-kicker").text(`View ${i + 1} · ${v.stage || v.kind}`);
+    t.append("h2").attr("class", "panel-claim").attr("title", titleOf(v)).text(titleOf(v));
     t.append("p").attr("class", "panel-question").text(v.question);
 
     const actions = head.append("div").attr("class", "panel-actions");

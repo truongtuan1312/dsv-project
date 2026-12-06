@@ -6,13 +6,14 @@
 Dash.register({
   id: "confirmation",
   order: 2,
-  kind: "Confirmation",
+  kind: "Could it be chance?",
+  stage: "Confirmation",
   owner: "TBD",
-  title: "The brake–sleepiness link is hard to explain by luck; the gas link is not",
-  question: "Could the patterns from View 1 be just luck, or do they survive a shuffle test?",
+  title: (o) => `H1 − SERT binding difference vs. % of patients who ${o.label}`,
+  question: "If we mixed up the numbers at random, would we see the same pattern?",
   howToRead: [
-    ["Left, each dot", "one medicine. Farther right = presses the brake harder than the gas. Up = more patients felt sleepy"],
-    ["Dashed line", "the overall trend: if it slopes up, pressing the brake goes with more sleepiness"],
+    ["Left, each dot", "one medicine. Farther right = binds H1 more tightly than SERT. Up = more patients felt sleepy"],
+    ["Dashed line", "the overall trend: if it slopes up, binding H1 more goes with more sleepiness"],
     ["Right, grey hill", "how strong the link looks in 5,000 random shuffles of the same data: what luck alone gives"],
     ["Black line", "the real data. The further it sits in the tail of the hill, the less likely it is to be luck"],
     ["Tip", "drag a box over dots on the left to highlight those medicines in every view"],
@@ -58,8 +59,8 @@ Dash.register({
 
     // ---- layout: scatter on the left, shuffle histogram on the right ----
     const { g, innerW, innerH } = Dash.svg(chart,
-      "Left: each medicine's brake-versus-gas balance and how many patients felt sleepy. Right: link strengths from random shuffles compared with the real one",
-      { top: 38, right: 14, bottom: 34, left: 40 });
+      "Left: each medicine's H1-versus-SERT binding balance and how many patients felt sleepy. Right: link strengths from random shuffles compared with the real one",
+      { top: 38, right: 14, bottom: 46, left: 40 });
     const sw = innerW * 0.6, gap = 34, hw = innerW - sw - gap, hx = sw + gap;
     const R = 5.5;
 
@@ -75,9 +76,11 @@ Dash.register({
       .call(d3.axisBottom(x).ticks(5).tickSizeOuter(0).tickFormat((d) => (d > 0 ? "+" + d : d === 0 ? "0" : "−" + -d)));
     g.append("g").attr("class", "axis").call(d3.axisLeft(y).ticks(5).tickSizeOuter(0).tickFormat((d) => d + "%"));
     g.append("line").attr("class", "zero-line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 0).attr("y2", innerH);
-    g.append("text").attr("class", "axis-label").attr("y", innerH + 26).text("← presses gas more");
+    g.append("text").attr("class", "axis-label").attr("y", innerH + 26).text("← binds SERT more");
     g.append("text").attr("class", "axis-label").attr("x", sw).attr("y", innerH + 26)
-      .attr("text-anchor", "end").text("presses brake more →");
+      .attr("text-anchor", "end").text("binds H1 more →");
+    g.append("text").attr("class", "panel-title").attr("x", sw / 2).attr("y", innerH + 40)
+      .attr("text-anchor", "middle").text("Binding difference: H1 pKi − SERT pKi");
 
     // Brush first, so the dots stay on top and can still be pointed at.
     const brush = d3.brush().extent([[0, 0], [sw, innerH]])
@@ -111,7 +114,9 @@ Dash.register({
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
       .call(d3.axisBottom(hxScale).ticks(4).tickSizeOuter(0).tickFormat((d) => (d > 0 ? "+" : "") + d));
     g.append("text").attr("class", "axis-label").attr("x", hx + hw).attr("y", innerH + 26)
-      .attr("text-anchor", "end").text("link strength →");
+      .attr("text-anchor", "end").text("link strength (−1 to +1) →");
+    g.append("text").attr("class", "panel-title").attr("x", hx + hw / 2).attr("y", innerH + 40)
+      .attr("text-anchor", "middle").text("Bar height = number of shuffles");
     const obsLine = g.append("line").attr("stroke", COLORS.ink).attr("stroke-width", 2);
     const obsLabel = g.append("text").attr("class", "panel-sub");
     const pLabel = g.append("text").attr("class", "panel-title").attr("x", hx).attr("y", 14);
@@ -163,11 +168,11 @@ Dash.register({
       const o = METRICS[outcome], t = test(outcome);
       const diff = Math.round(d[outcome] - t.fit(d.balance));
       return `<strong>${d.drug}</strong><br>
-        ${Dash.groupOf(d) === "balanced" ? "Presses both pedals about equally"
-          : Dash.groupOf(d) === "brake" ? "Presses the <b>brake</b> harder" : "Presses the <b>gas</b> harder"}<br>
+        ${Dash.groupOf(d) === "balanced" ? "Binds H1 and SERT about equally"
+          : Dash.groupOf(d) === "brake" ? "Binds <b>H1</b> more tightly than SERT" : "Binds <b>SERT</b> more tightly than H1"}<br>
         ${Math.round(d[outcome])}% of patients ${o.label} <span class="sci">(from ${d[o.n]} reports)</span><br>
         That is ${Math.abs(diff)} ${diff >= 0 ? "more" : "fewer"} out of 100 than the trend line expects.<br>
-        <span class="sci">Brake grip ${fmt.pKi(d.h1)} · gas grip ${fmt.pKi(d.sert)} · balance ${fmt.signed(d.balance)}</span>`;
+        <span class="sci">H1 pKi ${fmt.pKi(d.h1)} · SERT pKi ${fmt.pKi(d.sert)} · difference ${fmt.signed(d.balance)}</span>`;
     });
     update(outcome, false);
 
@@ -179,39 +184,40 @@ Dash.register({
     const topGas = data.slice().sort((a, b) => a.balance - b.balance).slice(0, 3);
     const avgSedTop = Math.round(d3.mean(topBrake, (d) => d.sedation));
     const avgSedBot = Math.round(d3.mean(topGas, (d) => d.sedation));
-    const strength = sed.p <= 0.01 ? "a solid result" : sed.p <= 0.1
-      ? "close to the usual 5-in-100 cut-off: it points the right way but is not conclusive on its own"
-      : "above the usual 5-in-100 cut-off";
+    const strength = sed.p <= 0.01 ? "That's a strong result." : sed.p <= 0.1
+      ? "That's right around the usual cut-off (5 in 100), so it's a good sign, not a sure thing."
+      : "That's above the usual cut-off (5 in 100).";
+    const and = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
     return {
       update,
       takeaways: [
         { type: sed.p <= 0.1 ? "holds" : "fails",
           stat: `link strength ${fmt.rho(sed.obs)} on a −1 to +1 scale · p ≈ ${fmt.rho(sed.p)}`,
           text: sed.p <= 0.1
-            ? `Medicines that press the brake harder make more patients sleepy, and this is ${verdict(sed.p)}.`
-            : "Medicines that press the brake harder seem to make more patients sleepy, but this could be luck.",
+            ? "The more a medicine leans to H1, the sleepier people get, and chance alone rarely does that."
+            : "People seem sleepier on medicines that lean to H1, but chance could explain it.",
           points: [
-            `The three strongest brake-pressers average <b>${avgSedTop}%</b> sleepiness, versus <b>${avgSedBot}%</b> for the three strongest gas-pressers.`,
-            `In 5,000 random shuffles, a link this strong appeared in only about <b>${inN(sed.p)} in 100</b>.`,
-            `That is ${strength}.`] },
+            `On the 3 medicines leaning most to H1, <b>${avgSedTop}%</b> of patients felt sleepy on average. On the 3 leaning most to SERT, <b>${avgSedBot}%</b>.`,
+            `We shuffled the sleepiness numbers 5,000 times. Only about <b>${inN(sed.p)} in 100</b> shuffles gave a link this strong.`,
+            strength] },
         { type: ins.p <= 0.1 ? "holds" : "fails",
           stat: `link strength ${fmt.rho(ins.obs)} · p ≈ ${fmt.rho(ins.p)}`,
-          text: ins.p <= 0.1 ? "Pressing the gas does go with trouble sleeping." : "No sign that pressing the gas leads to trouble sleeping.",
+          text: ins.p <= 0.1 ? "Medicines that lean to SERT do seem to cause more trouble sleeping." : "Leaning to SERT doesn't seem to cause trouble sleeping.",
           points: [
-            `Random shuffles gave a link at least this strong in about <b>${inN(ins.p)} of 100</b> tries, so luck alone explains it easily.`,
-            "So the pedal story works one way (brake → sleepy) but not the other (gas → awake)."] },
+            `Shuffled numbers gave a link this strong about <b>${inN(ins.p)} times in 100</b>, so chance explains it easily.`,
+            "So the idea only works one way: H1 → sleepy, but not SERT → awake."] },
         { type: "exception",
-          text: "Two medicines sit farthest from the sleepiness trend.",
+          text: `${and(farSed.map((d) => d.drug))} ${farSed.length === 1 ? "doesn't" : "don't"} fit the trend.`,
           points: farSed.map((d) => {
             const diff = Math.round(d.sedation - sed.fit(d.balance));
-            return `<b>${d.drug}</b>: ${Math.round(d.sedation)}% felt sleepy, ${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} out of 100 than the line predicts.`;
+            return `<b>${d.drug}</b>: ${Math.round(d.sedation)}% felt sleepy, about ${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} in 100 than the trend line expects.`;
           }) },
         { type: "caveat",
-          text: "A small data set limits what we can conclude.",
-          points: [`Only <b>${data.length}</b> medicines had full information.`,
-            `<b>${fewReports}</b> of them rest on just one or two patient reports.`,
-            "The shuffle test checks for coincidence. It does not prove that the brake <em>causes</em> sleepiness.",
-            `With only ${data.length} medicines, a real but weaker link could easily be missed.`] },
+          text: "We don't have much data.",
+          points: [`Only <b>${data.length}</b> medicines had all the numbers we needed.`,
+            `<b>${fewReports}</b> of them are based on just one or two patient reports.`,
+            "The shuffle test only checks for chance. It can't show that blocking H1 <em>causes</em> sleepiness.",
+            `With so few medicines, a weaker real link could easily go unnoticed.`] },
       ],
     };
   },

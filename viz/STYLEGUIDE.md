@@ -51,26 +51,26 @@ because a change there affects all three views.
 
 | Field | What to write | Example |
 |---|---|---|
-| `title` | The **claim** the chart proves, in everyday words, ≤ 12 words. Not a topic. | ✓ "Medicines that press the brake harder make more people sleepy"  ✗ "H1 vs sedation" |
-| `question` | One everyday question the reader can answer by looking | "Do medicines that press the brake harder leave more people sleepy?" |
-| `howToRead` | 2–4 chips: `["bold label", "plain words"]` | `["Across", "how hard it presses the brake"]` |
+| `title` | **What is plotted**, short and specific: the measure across vs. the measure up. No story; the finding goes in the takeaways. May be a function `(o) => …` of the Show switch (`o.label` = "felt sleepy" / "had trouble sleeping"). | ✓ "H1 − SERT binding difference vs. % of patients who felt sleepy"  ✗ "H1 is not the only receptor that goes with feeling sleepy" |
+| `question` | One everyday question the reader can answer by looking | "Do medicines that bind H1 more tightly leave more people sleepy?" |
+| `howToRead` | 2–4 chips: `["bold label", "plain words"]` | `["Across", "how tightly it binds H1"]` |
 | `source` | Datasets and any filtering | "PDSP K<sub>i</sub>, SIDER 4.1" |
 | `owner` | Name (student ID) | |
 
-**Every view gets the same panel, built automatically:** number + kicker → title (claim) → question →
+**Every view gets the same panel, built automatically:** number + kicker → title (what is plotted) → question →
 "How to read" pop-up (your `howToRead` + `source` + owner) → chart. Your takeaways go to the right-hand
 column. Don't add your own headings, paragraphs, legends or buttons: the page has one Show switch.
 
 ## 4. Colour (the most important rule)
 | Colour | Means | Use |
 |---|---|---|
-| Purple `Dash.COLORS.brake` | **the brake (H1)**: a brake-heavy medicine, or brake grip | only for this |
-| Orange `Dash.COLORS.gas` | **the gas (SERT)**: a gas-heavy medicine, or gas grip | only for this |
-| Grey `Dash.COLORS.neutral` | everything else (balanced medicines, all medicines, other spots) | default |
+| Purple `Dash.COLORS.brake` | **H1**: a medicine that binds H1 more, or H1 binding | only for this |
+| Orange `Dash.COLORS.gas` | **SERT**: a medicine that binds SERT more, or SERT binding | only for this |
+| Grey `Dash.COLORS.neutral` | everything else (balanced medicines, all medicines, other receptors) | default |
 
-Colour marks **what the medicine does in the brain** (brake or gas). It never marks the *outcome*
+Colour marks **what the medicine does in the brain** (H1 or SERT). It never marks the *outcome*
 (feeling sleepy or trouble sleeping): put outcomes on an axis, or switch between them with buttons.
-Giving one colour both meanings would quietly assume that the brake *causes* sleepiness, which is
+Giving one colour both meanings would quietly assume that H1 *causes* sleepiness, which is
 exactly what we are trying to test.
 
 - Never use purple or orange for anything else. A reader learns the key once, in the header.
@@ -81,9 +81,9 @@ exactly what we are trying to test.
 - Always use `Dash.svg(chart, ariaLabel, margin?)`. The SVG fills your panel and gives you
   `innerW` / `innerH`. **Size everything from those**, never fixed pixels: the panel changes size with the
   window, and the view is re-drawn automatically when it does.
-- Every axis gets a plain label that says the direction (`"presses the brake harder →"`, `"↑ patients out of 100 who felt sleepy"`). Use classes
+- Every axis gets a plain label that says the direction (`"binds H1 more →"`, `"↑ patients out of 100 who felt sleepy"`). Use classes
   `axis`, `grid` and `axis-label`.
-- Rates (%) start at **0**. Grip axes may use `.nice()` around the data.
+- Rates (%) start at **0**. Binding (pKi) axes may use `.nice()` around the data.
 - Use the shared number formats: `Dash.fmt.pKi` (1 decimal), `Dash.fmt.pct`, `Dash.fmt.signed`, `Dash.fmt.rho`.
 - Label the 2–3 most important points directly on the chart (class `annot`), not every point.
 
@@ -107,14 +107,14 @@ Don't pack two ideas into one sentence; split them into bullets.
 
 ```js
 { type: "holds",
-  text: "Medicines that press the brake make people sleepier.",           // headline: the point
+  text: "Medicines that bind H1 more than SERT make people sleepier.",           // headline: the point
   points: ["<b>31%</b> of patients on Olanzapine, Quetiapine or Clozapine felt sleepy, while only <b>13%</b> on Fluvoxamine, Sertraline or Paroxetine did."],
   stat: "link strength 0.50 on a −1 to +1 scale" }                        // optional, shown small
 ```
 
 Renders as:
 
-> **✓ WHAT WE FOUND**   **Medicines that press the brake make people sleepier.**
+> **✓ WHAT WE FOUND**   **Medicines that bind H1 more than SERT make people sleepier.**
 > • **31%** of patients on Olanzapine, Quetiapine or Clozapine felt sleepy, while only **13%** on Fluvoxamine, Sertraline or Paroxetine did.
 
 | `type` | Tag shown | Use for |
@@ -137,11 +137,11 @@ Only the small source line ("For experts. …") may be technical.
 
 | Don't write | Write instead |
 |---|---|
-| receptor, target, binding site | (docking) spot |
-| H1 | the brake (you may add "(scientific name: H1)" once, small) |
-| SERT | the gas |
-| pKi, Ki, affinity, binding | grip, or "how hard it presses" |
-| H1 − SERT balance | brake vs gas, or "which pedal it presses harder" |
+| target, binding site, docking spot | receptor |
+| H1 | **H1** (say "the histamine receptor" once, in the header) |
+| SERT | **SERT** (say "the serotonin transporter" once, in the header) |
+| pKi, Ki, affinity, grip | "binds more tightly" / "binding strength" (pKi only in small text) |
+| H1 − SERT balance | "binds H1 more" / "binds SERT more" / "about equal" |
 | sedation, somnolence | feeling sleepy |
 | insomnia, sleeplessness | trouble sleeping |
 | drug, ligand, compound | medicine |
@@ -149,7 +149,7 @@ Only the small source line ("For experts. …") may be technical.
 | ρ, r, correlation | "link strength 0.50 on a −1 to +1 scale" (put it in `stat`, small) |
 | p-value, significant | "could be luck" / "unlikely to be luck" |
 | n = 16 | "16 medicines" |
-| 5-HT2A, alpha1, M1, dopamine … | "other calming spots" / "a different brain chemical" |
+| 5-HT2A, alpha1, M1, dopamine … | "other calming receptors" / "a different brain chemical" |
 | x / y axis (in chips) | Across / Up |
 
 **Checks:**
@@ -157,12 +157,12 @@ Only the small source line ("For experts. …") may be technical.
 - Are numbers whole percentages ("31%", not 30.97%)?
 - Is the headline one idea, with the details in bullets?
 - Does each line make sense on its own, without the chart?
-- ✓ Headline "Medicines that press the brake make people sleepier." + bullet "**31%** of patients on … felt sleepy, while only **13%** on … did."
+- ✓ Headline "Medicines that bind H1 more than SERT make people sleepier." + bullet "**31%** of patients on … felt sleepy, while only **13%** on … did."
 - ✗ "Mean sedation_pct for top-3 H1−SERT = 31.0 vs 12.8; ρ = 0.50"
 
 ## 8. Checklist before you open a PR
 - [ ] Only `views/<mine>.js` changed (plus `NOTES-<mine>.md` if you write notes).
-- [ ] The title is a claim, and the question is one sentence.
+- [ ] The title says what is plotted (no story), and the question is one sentence.
 - [ ] No medical or statistics terms anywhere a reader will see (section 7b word list).
 - [ ] Only purple, orange and grey are used, with the meanings above.
 - [ ] Axes are labelled with units, and rates start at 0.

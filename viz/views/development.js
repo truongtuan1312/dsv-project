@@ -8,28 +8,32 @@
 Dash.register({
   id: "development",
   order: 1,
-  kind: "Development",
+  kind: "Which receptor matters?",
+  stage: "Development",
   owner: "TBD",
-  title: "The brake is not the only spot that goes with feeling sleepy",
-  question: "Which docking spot in the brain goes with feeling sleepy?",
+  title: (o) => `Binding at 6 receptors vs. % of patients who ${o.label}`,
+  question: "Which receptor in the brain goes with feeling sleepy?",
   howToRead: [
     ["Each row", "one medicine, sleepiest at the top (bar on the right = % of its patients who felt sleepy)"],
-    ["Each column", "one docking spot. Darker cell = the medicine presses that spot harder; blank = no data"],
-    ["Columns", "sorted by \"link\": how closely pressing that spot goes with sleepiness (0 = not at all, 1 = perfectly)"],
+    ["Each column", "one receptor. Darker cell = the medicine binds it more tightly; blank = no data"],
+    ["Columns", "sorted by \"link\": how closely binding that receptor goes with sleepiness (0 = not at all, 1 = perfectly)"],
     ["What to look for", "a column that is dark at the top and light at the bottom goes with sleepiness"],
   ],
   source: "For experts. Binding: PDSP K<sub>i</sub>, median pK<sub>i</sub> per drug–receptor (H1, SERT, M1, 5-HT2A, D2, α1); shade scale pK<sub>i</sub> 5–10. " +
     "Side effects: SIDER 4.1, MedDRA PT, drug arm only, exact % reports. Link = Spearman ρ over drugs with that pK<sub>i</sub> and the chosen rate. " +
     "pK<sub>i</sub> 5.0 usually means “no binding up to 10 µM” (a floor), not a measured value.",
 
-  render({ chart, data: all, metric, detail }) {
+  render({ chart, data: raw, metric, detail }) {
     const { COLORS, fmt, METRICS } = Dash;
-    Dash.complete(all, ["sedation"], "development");
+    // Only medicines with both H1 and SERT data, so every bar can be coloured purple / orange / grey
+    // (grey then always means "about equal", never "unknown").
+    Dash.complete(raw, ["h1", "sert", "sedation"], "development");
+    const all = raw.filter((d) => Number.isFinite(d.h1) && Number.isFinite(d.sert));
 
     // The six spots. Brake and gas keep their hue; every other spot is shaded in grey.
     const SPOTS = [
-      { key: "h1", name: "Brake", sci: "H1", color: COLORS.brake },
-      { key: "sert", name: "Gas", sci: "SERT", color: COLORS.gas },
+      { key: "h1", name: "H1", sci: "H1", color: COLORS.brake },
+      { key: "sert", name: "SERT", sci: "SERT", color: COLORS.gas },
       { key: "alpha1", name: "Other", sci: "α1", color: "#3a3a3a" },
       { key: "ht2a", name: "Other", sci: "5-HT2A", color: "#3a3a3a" },
       { key: "d2", name: "Other", sci: "D2", color: "#3a3a3a" },
@@ -47,7 +51,7 @@ Dash.register({
 
     // ---- layout: names | heatmap | bars ----
     const { g, innerW, innerH } = Dash.svg(chart,
-      "Heatmap of medicines by docking spot, shaded by grip, with a bar for the share of patients who felt sleepy",
+      "Heatmap of medicines by receptor, shaded by binding strength, with a bar for the share of patients who felt sleepy",
       { top: detail ? 46 : 40, right: 34, bottom: 22, left: detail ? 104 : 94 });
     const heatW = Math.min(innerW * 0.6, SPOTS.length * (detail ? 92 : 56));
     const barX0 = heatW + 14, barW = innerW - barX0;
@@ -62,7 +66,8 @@ Dash.register({
       .style("fill", (s) => (s.key === "h1" || s.key === "sert" ? s.color : COLORS.ink))
       .text((s) => (s.key === "h1" || s.key === "sert" ? s.name : s.sci));
     heads.append("text").attr("class", "panel-sub link-val").attr("text-anchor", "middle").attr("y", -13);
-    g.append("text").attr("class", "panel-sub").attr("x", -6).attr("y", -13).attr("text-anchor", "end").text("link");
+    g.append("text").attr("class", "panel-title").attr("x", -6).attr("y", -26).attr("text-anchor", "end").text("Receptor");
+    g.append("text").attr("class", "panel-sub").attr("x", -6).attr("y", -13).attr("text-anchor", "end").text("link (0–1)");
     heads.append("rect").attr("class", "link-bar").attr("y", -8).attr("height", 3).attr("fill", COLORS.ink);
 
     // Bar axis
@@ -70,9 +75,9 @@ Dash.register({
     g.append("g").attr("class", "grid").attr("transform", `translate(${barX0},${innerH})`)
       .call(d3.axisBottom(xBar).ticks(4).tickSize(-innerH).tickFormat(""));
     const barTitle = g.append("text").attr("class", "panel-title").attr("x", barX0).attr("y", -26);
-    g.append("text").attr("class", "panel-sub").attr("x", barX0).attr("y", -13).text("% of patients");
+    g.append("text").attr("class", "panel-sub").attr("x", barX0).attr("y", -13).text("% of patients (bar length)");
     g.append("text").attr("class", "panel-sub").attr("x", 0).attr("y", innerH + 16)
-      .text("lighter → darker: presses the spot harder");
+      .text("Darker cell = binds more tightly");
 
     // One row group per medicine (keyed), so rows slide when the order changes.
     const rowG = g.append("g").selectAll("g.hm-row").data(meds, (d) => d.drug).join("g").attr("class", "hm-row");
@@ -93,7 +98,7 @@ Dash.register({
       const grips = SPOTS.filter((s) => Number.isFinite(d[s.key])).map((s) => `${s.sci} ${fmt.pKi(d[s.key])}`).join(" · ");
       return `<strong>${d.drug}</strong><br>
         ${Math.round(d[outcome])}% of patients ${o.label} <span class="sci">(from ${d[o.n]} reports)</span><br>
-        <span class="sci">Grip: ${grips}</span>`;
+        <span class="sci">Binding (pKi): ${grips}</span>`;
     };
     Dash.hoverPin(hits, tipHtml);
 
@@ -133,10 +138,15 @@ Dash.register({
     // ---- takeaways: all numbers computed ----
     const sed = SPOTS.map((s) => ({ ...s, ...rho(s, "sedation") })).sort((a, b) => b.rho - a.rho);
     const ins = SPOTS.map((s) => ({ ...s, ...rho(s, "insomnia") })).sort((a, b) => b.rho - a.rho);
-    const label = (s) => (s.key === "h1" || s.key === "sert" ? `the <b>${s.name.toLowerCase()}</b>` : `another spot <span class="sci">(${s.sci})</span>`);
-    const brake = sed.find((s) => s.key === "h1"), brakeRank = sed.indexOf(brake) + 1;
+    const label = (s) => (s.key === "h1" || s.key === "sert" ? `<b>${s.sci}</b>` : `another receptor, <b>${s.sci}</b>`);
+    // Compare links as shown (2 decimals), so a 0.414 vs 0.412 tie is not called "stronger".
+    const r2 = (v) => Math.round(v * 100);
+    const and = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+    const brake = sed.find((s) => s.key === "h1");
+    const tied = sed.filter((s) => s.key !== "h1" && r2(s.rho) === r2(brake.rho));
     const gasIns = ins.find((s) => s.key === "sert");
-    const strongerThanBrake = sed.filter((s) => s.rho > brake.rho);
+    const strongerThanBrake = sed.filter((s) => r2(s.rho) > r2(brake.rho));
+    const brakeRank = strongerThanBrake.length + 1;
     const ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"][brakeRank - 1];
     const minN = d3.min(SPOTS, (s) => rho(s, "sedation").n), maxN = d3.max(SPOTS, (s) => rho(s, "sedation").n);
     const atFloor = all.filter((d) => SPOTS.some((s) => d[s.key] === 5)).length;
@@ -145,20 +155,20 @@ Dash.register({
       update,
       takeaways: [
         { type: "holds", stat: `link strength ${fmt.rho(brake.rho)} on a −1 to +1 scale`,
-          text: `The brake goes with sleepiness, but it ranks only ${ordinal} of six spots.`,
-          points: ["Medicines that press the brake harder tend to make more people sleepy."] },
+          text: `H1 goes with sleepiness, but it ranks only ${ordinal} of six receptors${tied.length ? " (tied with " + tied.map((s) => s.sci).join(", ") + ")" : ""}.`,
+          points: ["Medicines that bind H1 more tightly tend to make more people sleepy."] },
         { type: "exception",
-          text: `${strongerThanBrake.length === 1 ? "One other spot goes" : strongerThanBrake.length + " other spots go"} with sleepiness more closely than the brake.`,
+          text: `${and(strongerThanBrake.map((s) => s.sci))} ${strongerThanBrake.length === 1 ? "goes" : "go"} with sleepiness more closely than H1.`,
           points: strongerThanBrake.map((s) => `${label(s)}: link strength <b>${fmt.rho(s.rho)}</b>.`)
-            .concat(["Many medicines press several of these spots at once, so we can't yet tell which one does the work."]) },
+            .concat(["Many medicines bind several of these receptors at once, so we can't yet tell which one does the work."]) },
         { type: "fails", stat: `link strength ${fmt.rho(gasIns.rho)}`,
-          text: "Pressing the gas doesn't go with more trouble sleeping.",
-          points: [`No spot links strongly to trouble sleeping. The closest is ${label(ins[0])} (link strength ${fmt.rho(ins[0].rho)}).`] },
+          text: "Binding SERT doesn't go with more trouble sleeping.",
+          points: [`No receptor links strongly to trouble sleeping. The closest is ${label(ins[0])} (link strength ${fmt.rho(ins[0].rho)}).`] },
         { type: "caveat",
           text: "This is a first look, not proof.",
-          points: [`Each spot has data for only <b>${minN}–${maxN}</b> medicines.`,
-            `For <b>${atFloor}</b> medicines, at least one grip is just the lowest value the lab could measure.`,
-            "View 2 checks whether the brake-vs-gas pattern could be luck."] },
+          points: [`Each receptor has data for only <b>${minN}–${maxN}</b> medicines.`,
+            `For <b>${atFloor}</b> medicines, at least one binding value is just the lowest the lab could measure.`,
+            "View 2 checks whether the H1-vs-SERT pattern could be luck."] },
       ],
     };
   },

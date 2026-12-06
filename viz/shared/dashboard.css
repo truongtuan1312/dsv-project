@@ -161,7 +161,7 @@ body.dash { height: 100vh; display: flex; flex-direction: column; overflow: auto
 .tk { padding: 8px 0; border-top: 1px solid var(--grid); font-size: 12.5px; line-height: 1.45; }
 .tk:first-child { border-top: none; padding-top: 2px; }
 .tk-tag { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
-.tk-head { font-weight: 600; }
+.tk-head { font-weight: 400; }
 .tk-points { margin: 3px 0 0; padding-left: 16px; color: #333; list-style: disc; }
 .tk-points li { margin: 2px 0; }
 .tk-stat { color: var(--muted); font-size: 11px; margin-top: 3px; }
