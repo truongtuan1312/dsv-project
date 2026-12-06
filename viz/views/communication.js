@@ -1,141 +1,203 @@
 // View 3: Communication. Owner: Nguyen Thi Khanh Linh.
-// One row per drug: chemistry (H1 − SERT balance) next to experience (% sleepy vs % sleepless).
+// Grouped dot plot: medicines grouped by which pedal they press harder (brake / balanced / gas),
+// each medicine a dot on "% of patients who felt sleepy", with the typical (median) medicine per group.
+// Why this form: the message is "brake-heavy medicines sit further right, but the groups overlap".
+// Position on one common axis shows that in a single glance; colour only marks the group.
+// D3: scaleBand rows, dodge layout, collision-aware labels (getBBox), keyed transitions, linked highlight.
 
 Dash.register({
   id: "communication",
   order: 3,
   kind: "Communication",
   owner: "Nguyen Thi Khanh Linh (ITDSIU25019)",
-  title: "Medicines that press the brake do make people sleepier, but not always",
+  title: "Medicines that press the brake tend to make people sleepier, but not always",
   question: "Do medicines that press the brake harder leave more people feeling sleepy?",
   howToRead: [
-    ["Each row", "one medicine"],
-    ["Left bars", "purple = presses the brake more, orange = presses the gas more"],
-    ["Right dots", "out of 100 patients, how many felt sleepy (purple) or had trouble sleeping (orange)"],
-    ["Tip", "point at a row for details, click to keep them open"],
+    ["Each dot", "one medicine"],
+    ["Rows", "medicines grouped by which pedal they press harder"],
+    ["Across", "% of patients who felt sleepy (or had trouble sleeping: use the Show switch at the top)"],
+    ["Black line", "the typical medicine in that group (groups of 3 or more)"],
+    ["Tip", "click a group name (e.g. Brake-heavy) to highlight those medicines in every view"],
   ],
-  source: "For experts. Binding: PDSP K<sub>i</sub>, median pK<sub>i</sub> per drug–receptor. Side effects: SIDER 4.1, MedDRA preferred terms, drug arm only, exact % reports (median across sources, highest matching term). Only drugs with H1 and SERT affinity and both rates are shown.",
+  source: "For experts. Binding: PDSP K<sub>i</sub>, median pK<sub>i</sub> per drug–receptor; groups from pK<sub>i</sub>(H1) − pK<sub>i</sub>(SERT): above +0.5 = brake, below −0.5 = gas, otherwise balanced. Side effects: SIDER 4.1, MedDRA preferred terms, drug arm only, exact % reports (median across sources, highest matching term). Typical = median. Only drugs with H1 and SERT affinity and both rates are shown.",
 
-  render({ chart, controls, data: all }) {
-    const { COLORS, LAYOUT, fmt } = Dash;
-    const data = Dash.complete(all, ["balance", "sedation", "insomnia"], "communication")
-      .sort((a, b) => d3.descending(a.balance, b.balance));
+  render({ chart, data: all, metric, detail }) {
+    const { COLORS, fmt } = Dash;
+    const data = Dash.complete(all, ["balance", "sedation", "insomnia"], "communication");
 
-    // Exceptions get a short label on the chart and a longer one in the tooltip.
+    // ---- groups: which pedal the medicine presses harder ----
+    const GROUPS = [
+      { key: "brake", label: "Presses the brake harder", color: COLORS.brake },
+      { key: "balanced", label: "Presses both about equally", color: COLORS.neutral },
+      { key: "gas", label: "Presses the gas harder", color: COLORS.gas },
+    ];
+    data.forEach((d) => { d.group = Dash.groupOf(d); });   // shared rule: balance above +0.5 / below −0.5
+    const byGroup = (k) => data.filter((d) => d.group === k);
+
+    // Medicine type, used for the caveat that type and pedal go together.
+    const TYPE = {
+      Olanzapine: "antipsychotic", Quetiapine: "antipsychotic", Clozapine: "antipsychotic",
+      Risperidone: "antipsychotic", Aripiprazole: "antipsychotic", Haloperidol: "antipsychotic",
+      Ziprasidone: "antipsychotic",
+    };
+    const typeOf = (d) => TYPE[d.drug] || "antidepressant";
+
     const NOTES = {
       Trazodone: ["sleepy for a different reason", "Makes people sleepy even though its pedals are balanced: it blocks other calming spots too."],
       Clomipramine: ["presses both pedals hard", "The sleepiest medicine here: it presses the brake hard as well as the gas."],
       Bupropion: ["keeps you awake another way", "Keeps people awake through a different brain chemical (dopamine), not the gas pedal."],
     };
 
-    const rowH = 28;
-    const { g, innerW, innerH } = Dash.svg(chart, data.length * rowH,
-      "For each medicine: whether it presses the brake or the gas harder, and how many patients felt sleepy or had trouble sleeping");
-    const balanceW = 250, gap = 70;
-    const reportW = innerW - balanceW - gap;
+    // ---- layout ----
+    const margin = { top: 24, right: 40, bottom: 32, left: 100 };
+    const { g, innerW, innerH } = Dash.svg(chart,
+      "Medicines grouped by which pedal they press harder, placed by the percentage of patients who felt sleepy", margin);
+    const yBand = d3.scaleBand().domain(GROUPS.map((d) => d.key)).range([0, innerH]).paddingInner(0.12);
+    const maxPct = Math.ceil(d3.max(data, (d) => Math.max(d.sedation, d.insomnia)) / 10) * 10;
+    const x = d3.scaleLinear().domain([0, maxPct]).range([0, innerW]);
+    const R = 6, STEP = 2 * R + 2;
+    // How far a dot may move up/down inside its band before it would leave the band.
+    const maxOff = Math.max(0, Math.floor((yBand.bandwidth() / 2 - R) / STEP)) * STEP;
+    const OFFSETS = [0].concat(d3.range(STEP, maxOff + 1, STEP).flatMap((o) => [-o, o]));
 
-    const lim = Math.ceil(d3.max(data, (d) => Math.abs(d.balance)));
-    const xBal = d3.scaleLinear().domain([-lim, lim]).range([0, balanceW]);
-    const x0 = balanceW + gap;
-    const xPct = d3.scaleLinear()
-      .domain([0, Math.ceil(d3.max(data, (d) => Math.max(d.sedation, d.insomnia)) / 10) * 10])
-      .range([x0, x0 + reportW]);
-    const y = d3.scaleBand().domain(data.map((d) => d.drug)).range([0, innerH]).padding(0.25);
-    const bh = y.bandwidth();
+    // Bands and group labels
+    const bands = g.append("g").selectAll("g").data(GROUPS).join("g")
+      .attr("transform", (d) => `translate(0,${yBand(d.key)})`);
+    bands.append("rect").attr("class", "band").attr("x", 0).attr("width", innerW).attr("height", yBand.bandwidth()).attr("rx", 6);
+    const SHORT = { brake: "Brake-heavy", balanced: "Balanced", gas: "Gas-heavy" };
+    // Group names are buttons: click to highlight that whole group in every view.
+    bands.append("text").attr("class", "row-label clickable-label").attr("x", -12).attr("y", yBand.bandwidth() / 2 - 6)
+      .attr("text-anchor", "end").style("fill", (d) => d.color)
+      .text((d) => SHORT[d.key])
+      .on("click", (e, gr) => { e.stopPropagation(); Dash.select(byGroup(gr.key).map((d) => d.drug)); })
+      .append("title").text("Click to highlight these medicines in every view");
+    bands.append("text").attr("class", "panel-sub").attr("x", -12).attr("y", yBand.bandwidth() / 2 + 10)
+      .attr("text-anchor", "end").text((d) => `${byGroup(d.key).length} medicines`);
 
-    // Panel headers
-    g.append("text").attr("class", "panel-title").attr("y", -36).text("In the brain: which pedal does it press harder?");
-    g.append("text").attr("class", "panel-sub").attr("y", -20).text("brake grip minus gas grip");
-    g.append("text").attr("class", "panel-title").attr("x", x0).attr("y", -36).text("In real life: patients out of 100 who…");
-    const leg = g.append("g").attr("transform", `translate(${x0},-20)`);
-    [["felt sleepy", COLORS.brake], ["had trouble sleeping", COLORS.gas]].forEach(([t, c], i) => {
-      const lg = leg.append("g").attr("transform", `translate(${i * 100},0)`);
-      lg.append("circle").attr("r", 5).attr("cy", -4).attr("fill", c);
-      lg.append("text").attr("x", 9).attr("class", "panel-sub").text(t);
-    });
-
-    // Axes
+    // Axis + grid
     g.append("g").attr("class", "grid").attr("transform", `translate(0,${innerH})`)
-      .call(d3.axisBottom(xPct).ticks(6).tickSize(-innerH).tickFormat(""));
+      .call(d3.axisBottom(x).ticks(6).tickSize(-innerH).tickFormat(""));
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
-      .call(d3.axisBottom(xBal).ticks(5).tickFormat((d) => (d > 0 ? "+" + d : d === 0 ? "0" : "−" + -d)));
-    g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
-      .call(d3.axisBottom(xPct).ticks(6).tickFormat((d) => d + "%"));
-    g.append("text").attr("class", "axis-label").attr("y", innerH + 36).text("← presses gas more");
-    g.append("text").attr("class", "axis-label").attr("x", balanceW).attr("y", innerH + 36)
-      .attr("text-anchor", "end").text("presses brake more →");
-    g.append("line").attr("class", "zero-line")
-      .attr("x1", xBal(0)).attr("x2", xBal(0)).attr("y1", -6).attr("y2", innerH);
+      .call(d3.axisBottom(x).ticks(6).tickSizeOuter(0).tickFormat((d) => d + "%"));
+    const xLabel = g.append("text").attr("class", "axis-label").attr("x", innerW).attr("y", innerH + 28)
+      .attr("text-anchor", "end");
 
-    // Rows (keyed so they can be re-sorted)
-    const rows = g.append("g").selectAll("g").data(data, (d) => d.drug).join("g")
-      .attr("transform", (d) => `translate(0,${y(d.drug)})`);
-    rows.append("rect").attr("class", "hit")
-      .attr("x", -LAYOUT.margin.left).attr("y", -(rowH - bh) / 2)
-      .attr("width", LAYOUT.width).attr("height", rowH);
-    rows.append("text").attr("class", "row-label").attr("x", -10).attr("y", bh / 2)
-      .attr("dy", "0.35em").attr("text-anchor", "end").text((d) => d.drug);
-    rows.append("rect")
-      .attr("x", (d) => xBal(Math.min(0, d.balance)))
-      .attr("width", (d) => Math.abs(xBal(d.balance) - xBal(0))).attr("height", bh)
-      .attr("fill", (d) => (d.balance >= 0 ? COLORS.brake : COLORS.gas));
-    rows.append("line").attr("class", "connector")
-      .attr("x1", (d) => xPct(d.sedation)).attr("x2", (d) => xPct(d.insomnia))
-      .attr("y1", bh / 2).attr("y2", bh / 2);
-    rows.append("circle").attr("class", "dot").attr("r", 6)
-      .attr("cx", (d) => xPct(d.sedation)).attr("cy", bh / 2).attr("fill", COLORS.brake);
-    rows.append("circle").attr("class", "dot").attr("r", 6)
-      .attr("cx", (d) => xPct(d.insomnia)).attr("cy", bh / 2).attr("fill", COLORS.gas);
-    const ann = rows.filter((d) => NOTES[d.drug]).append("g").attr("class", "annot");
-    ann.append("line").attr("x1", (d) => xPct(Math.max(d.sedation, d.insomnia)) + 9)
-      .attr("x2", x0 + reportW + 6).attr("y1", bh / 2).attr("y2", bh / 2);
-    ann.append("text").attr("x", x0 + reportW + 10).attr("y", bh / 2).attr("dy", "0.35em")
-      .text((d) => NOTES[d.drug][0]);
+    // Layers: typical-medicine line, dots, labels
+    const medLayer = g.append("g");
+    const dotLayer = g.append("g");
+    const labelLayer = g.append("g");
 
-    // Tooltip in everyday words; the technical numbers are in a small line at the end.
-    const per100 = (v) => Math.round(v);
-    Dash.hoverPin(rows, (d) => `<strong>${d.drug}</strong><br>
-      ${Math.abs(d.balance) < 0.3 ? "Presses both pedals about equally"
-        : d.balance > 0 ? "Presses the <b>brake</b> harder" : "Presses the <b>gas</b> harder"}<br>
-      <span style="color:${COLORS.brake}">●</span> ${per100(d.sedation)}% of patients felt sleepy <span class="sci">(from ${d.sedN} reports)</span><br>
-      <span style="color:${COLORS.gas}">●</span> ${per100(d.insomnia)}% had trouble sleeping <span class="sci">(from ${d.insN} reports)</span>` +
+    // Place dots in a band without overlap ("dodge"): try the centre, then step up/down.
+    function dodge(rows, xv) {
+      const placed = [];
+      rows.slice().sort((a, b) => d3.ascending(xv(a), xv(b))).forEach((d) => {
+        const cx = x(xv(d));
+        d._off = OFFSETS[OFFSETS.length - 1];          // fallback: outermost slot
+        for (const off of OFFSETS) {
+          if (placed.every((p) => Math.hypot(p.cx - cx, p.off - off) >= STEP)) {
+            placed.push({ d, cx, off }); d._off = off; break;
+          }
+        }
+      });
+    }
+
+    const dots = dotLayer.selectAll("circle").data(data, (d) => d.drug).join("circle")
+      .attr("class", "dot").attr("r", R)
+      .attr("fill", (d) => GROUPS.find((gr) => gr.key === d.group).color);
+
+    const median = (k, xv) => d3.median(byGroup(k), xv);
+
+    function update(m, animate) {
+      const xv = (d) => d[m];
+      GROUPS.forEach((gr) => dodge(byGroup(gr.key), xv));
+      const cy = (d) => yBand(d.group) + yBand.bandwidth() / 2 + (d._off || 0);
+      const t = animate ? d3.transition().duration(700) : null;
+      const apply = (sel) => (t ? sel.transition(t) : sel.interrupt());
+
+      apply(dots).attr("cx", (d) => x(xv(d))).attr("cy", cy);
+      xLabel.text(m === "sedation" ? "% of patients who felt sleepy →" : "% of patients who had trouble sleeping →");
+
+      // Typical-medicine line per group
+      const meds = medLayer.selectAll("g").data(GROUPS.filter((gr) => byGroup(gr.key).length >= 3), (d) => d.key).join((enter) => {
+        const e = enter.append("g");
+        e.append("line").attr("class", "median-line");
+        e.append("text").attr("class", "panel-sub").attr("text-anchor", "middle");
+        return e;
+      });
+      apply(meds.select("line"))
+        .attr("x1", (d) => x(median(d.key, xv))).attr("x2", (d) => x(median(d.key, xv)))
+        .attr("y1", (d) => yBand(d.key) + 6).attr("y2", (d) => yBand(d.key) + yBand.bandwidth() - 6);
+      apply(meds.select("text"))
+        .attr("x", (d) => x(median(d.key, xv))).attr("y", (d) => yBand(d.key) - 3)
+        .text((d) => `typical: ${Math.round(median(d.key, xv))}%`);
+
+      // Names: exceptions first, then the others; a name is skipped if it would overlap another one.
+      // Overview: names only. Single view: the exceptions also get a short note.
+      labelLayer.selectAll("*").remove();
+      const order = data.slice().sort((a, b) => (NOTES[b.drug] ? 1 : 0) - (NOTES[a.drug] ? 1 : 0)
+        || d3.descending(Math.abs(xv(a) - median(a.group, xv)), Math.abs(xv(b) - median(b.group, xv))));
+      const boxes = [];
+      const after = () => order.forEach((d) => {
+        const ly = cy(d);
+        const text = d.drug + (detail && NOTES[d.drug] && m === "sedation" ? ` · ${NOTES[d.drug][0]}` : "");
+        const el = labelLayer.append("text").datum(d).attr("y", ly).attr("dy", "0.35em")
+          .attr("class", (NOTES[d.drug] ? "annot-label" : "dot-label") + " linked-label").text(text);
+        const lines = medLayer.selectAll("line").nodes().map((n) => n.getBBox());
+        const fits = (b) => b.x >= -4 && b.x + b.width <= innerW + margin.right - 6
+          && !data.some((o) => o !== d && Math.abs(x(xv(o)) - (b.x + b.width / 2)) < b.width / 2 + R
+            && Math.abs(cy(o) - ly) < R + b.height / 2)
+          && !boxes.concat(lines).some((o) => b.x < o.x + o.width && o.x < b.x + b.width && b.y < o.y + o.height && o.y < b.y + b.height);
+        let b = null;
+        for (const side of ["right", "left"]) {   // try right of the dot, then left
+          el.attr("x", side === "right" ? x(xv(d)) + R + 3 : x(xv(d)) - R - 3)
+            .attr("text-anchor", side === "right" ? "start" : "end");
+          const bb = el.node().getBBox();
+          if (fits(bb)) { b = bb; break; }
+        }
+        if (b) boxes.push(b); else el.remove();
+      });
+      const afterAll = () => { after(); Dash.link(labelLayer.selectAll("text")); };
+      if (t) t.on("end", afterAll); else afterAll();
+    }
+
+    Dash.hoverPin(dots, (d) => `<strong>${d.drug}</strong> <span class="sci">(${typeOf(d)})</span><br>
+      ${GROUPS.find((gr) => gr.key === d.group).label}<br>
+      ${Math.round(d.sedation)}% of patients felt sleepy <span class="sci">(from ${d.sedN} reports)</span><br>
+      ${Math.round(d.insomnia)}% had trouble sleeping <span class="sci">(from ${d.insN} reports)</span>` +
       (NOTES[d.drug] ? `<br><em>${NOTES[d.drug][1]}</em>` : "") +
       `<br><span class="sci">Brake grip ${fmt.pKi(d.h1)} · gas grip ${fmt.pKi(d.sert)}</span>`);
 
-    // Sort control
-    const sorters = {
-      balance: (a, b) => d3.descending(a.balance, b.balance),
-      sedation: (a, b) => d3.descending(a.sedation, b.sedation),
-      insomnia: (a, b) => d3.descending(a.insomnia, b.insomnia),
-    };
-    Dash.buttons(controls, "Sort by:", [
-      { key: "balance", label: "Brake vs gas" },
-      { key: "sedation", label: "Most sleepy" },
-      { key: "insomnia", label: "Most trouble sleeping" },
-    ], (key) => {
-      y.domain(data.slice().sort(sorters[key]).map((d) => d.drug));
-      rows.transition().duration(750).delay((d, i) => i * 15)
-        .attr("transform", (d) => `translate(0,${y(d.drug)})`);
-    });
+    update(metric, false);
 
-    // Takeaways: every number is computed from the data
-    const top3 = data.slice(0, 3), bottom3 = data.slice(-3);
-    const rhoSed = Dash.spearman(data.map((d) => d.balance), data.map((d) => d.sedation));
-    const rhoIns = Dash.spearman(data.map((d) => d.balance), data.map((d) => d.insomnia));
-    const names = (arr) => arr.slice(0, -1).map((d) => d.drug).join(", ") + " or " + arr[arr.length - 1].drug;
-    const fewReports = data.filter((d) => Math.min(d.sedN, d.insN) < 3).length;
+    // ---- takeaways: every number computed ----
     const pct = (v) => Math.round(v) + "%";
+    const sed = (d) => d.sedation, ins = (d) => d.insomnia;
+    const brake = byGroup("brake"), gas = byGroup("gas");
+    const and = (arr) => arr.map((d) => `<b>${d.drug}</b>`).join(arr.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
+    const gasHigh = d3.quantile(gas.map(sed).sort(d3.ascending), 0.75);
+    const lowBrake = brake.filter((d) => d.sedation < gasHigh);          // brake-heavy, but not sleepier than many gas-heavy
+    const highGas = gas.filter((d) => d.sedation > d3.max(brake, sed) && !NOTES[d.drug]);  // exceptions are listed separately
+    const rhoSed = Dash.spearman(data.map((d) => d.balance), data.map(sed));
+    const rhoIns = Dash.spearman(data.map((d) => d.balance), data.map(ins));
+    const fewReports = data.filter((d) => Math.min(d.sedN, d.insN) < 3).length;
+    const nAP = brake.filter((d) => typeOf(d) === "antipsychotic").length;
+    const nAD = gas.filter((d) => typeOf(d) === "antidepressant").length;
     return {
+      update,
       takeaways: [
         { type: "holds",
-          text: "Medicines that press the brake make people sleepier.",
-          points: [`<b>${pct(d3.mean(top3, (d) => d.sedation))}</b> of patients on ${names(top3)} felt sleepy, while only <b>${pct(d3.mean(bottom3, (d) => d.sedation))}</b> on ${names(bottom3)} did.`] },
-        { type: "holds", stat: `link strength ${fmt.rho(rhoSed)} on a 0-to-1 scale`,
-          text: "The harder a medicine presses the brake, the sleepier people tend to feel.",
-          points: [`This shows up across all ${data.length} medicines.`, "But it's a rough trend, not a rule."] },
+          text: "Medicines that press the brake tend to make people sleepier.",
+          points: [`In a typical brake-heavy medicine, <b>${pct(d3.median(brake, sed))}</b> of patients felt sleepy.`,
+            `In a typical gas-heavy medicine, only <b>${pct(d3.median(gas, sed))}</b> did.`] },
+        { type: "holds", stat: `link strength ${fmt.rho(rhoSed)} on a −1 to +1 scale`,
+          text: "But the groups overlap.",
+          points: [
+            ...(lowBrake.length ? [`${and(lowBrake)} press the brake, yet make fewer people sleepy than many gas-heavy medicines.`] : []),
+            ...(highGas.length ? [`${and(highGas)} ${highGas.length > 1 ? "press" : "presses"} the gas, yet ${highGas.length > 1 ? "make" : "makes"} more people sleepy than any brake-heavy medicine.`] : []),
+          ] },
         { type: "fails", stat: `link strength ${fmt.rho(rhoIns)}, weak`,
           text: "Pressing the gas doesn't reliably keep people awake.",
-          points: ["Trouble sleeping shows up about as often whichever pedal a medicine presses."] },
+          points: [`Trouble sleeping is about as common in both groups (typical <b>${pct(d3.median(brake, ins))}</b> brake-heavy vs <b>${pct(d3.median(gas, ins))}</b> gas-heavy).`] },
         { type: "exception",
           text: "Three medicines break the pattern.",
           points: [
@@ -145,8 +207,10 @@ Dash.register({
           ] },
         { type: "caveat",
           text: "This is a pattern, not proof.",
-          points: [`We had full information for only <b>${data.length}</b> medicines.`,
-            `${fewReports} of them rest on just one or two patient reports.`] },
+          points: [
+            `<b>${nAP} of ${brake.length}</b> brake-heavy medicines are antipsychotics, and <b>${nAD} of ${gas.length}</b> gas-heavy ones are antidepressants. The type of medicine, not the brake itself, may explain part of the difference.`,
+            `We had full information for only <b>${data.length}</b> medicines, and ${fewReports} of them rest on just one or two patient reports.`,
+          ] },
       ],
     };
   },

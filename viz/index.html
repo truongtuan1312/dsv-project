@@ -6,38 +6,33 @@
   <title>Beyond the Heatmap: Sleepy or sleepless?</title>
   <link rel="stylesheet" href="shared/dashboard.css">
 </head>
-<body>
-  <header class="dash-header">
-    <div class="dash-inner">
-      <p class="dash-kicker">DSV project · Group 3</p>
-      <h1>Beyond the Heatmap: can we tell from a medicine's chemistry if it will make you sleepy or keep you awake?</h1>
-      <p class="dash-intro">Medicines for mood and mental health work by latching onto tiny "docking spots" in the brain.
-        Two of these spots act like the pedals of a car:</p>
-
-      <!-- Shared key: defined once here, used with the same meaning in every view. -->
-      <div class="key-row">
-        <div class="key-card brake">
-          <span class="key-chip">Brake</span>
-          <div><strong>A spot that slows you down</strong><br>When a medicine blocks it, you feel drowsy. <span class="sci">(scientific name: H1)</span></div>
-        </div>
-        <div class="key-card gas">
-          <span class="key-chip">Gas</span>
-          <div><strong>A spot that speeds you up</strong><br>When a medicine blocks it, you may stay alert. <span class="sci">(scientific name: SERT)</span></div>
-        </div>
-        <div class="key-card neutral">
-          <span class="key-chip">Grip</span>
-          <div><strong>How hard a medicine presses</strong><br>How tightly it holds onto a spot. Higher = presses harder.</div>
-        </div>
-      </div>
+<body class="dash mode-overview">
+  <header class="topbar">
+    <div class="brand">
+      <h1>Will a medicine make you sleepy or keep you awake?</h1>
+      <p class="dash-intro">Medicines press two brain "pedals": the <b class="c-brake">brake</b> <span class="sci">H1</span>
+        slows you down, the <b class="c-gas">gas</b> <span class="sci">SERT</span> speeds you up.</p>
     </div>
+    <div class="toggle" id="metric-toggle" role="group" aria-label="Which side effect to show"></div>
   </header>
-  <div class="dash-navbar"><nav class="dash-inner dash-nav" id="dash-nav" aria-label="Views"></nav></div>
+  <div class="subbar">
+    <nav class="mode-nav" id="mode-nav" aria-label="Overview or one view"></nav>
+    <div class="selection-bar" id="selection" aria-live="polite"></div>
+    <div class="legend" aria-label="Colour key">
+      <span><i class="sw brake"></i>Brake-heavy</span>
+      <span><i class="sw gas"></i>Gas-heavy</span>
+      <span><i class="sw neutral"></i>Balanced / other</span>
+    </div>
+  </div>
 
-  <main class="dash-inner" id="dash-views"></main>
-
-  <footer class="dash-inner dash-footer">
-    Data: PDSP K<sub>i</sub> Database · SIDER 4.1 · PubChem. Built with D3 v7.
-  </footer>
+  <!-- Overview: three views + takeaways. Single view (#development, …): one view large + its takeaways. -->
+  <main class="layout" id="dash-grid">
+    <aside class="insights" style="grid-area: insights">
+      <nav class="insight-tabs" id="insight-tabs" aria-label="Takeaways per view"></nav>
+      <div class="insights-body" id="insights-body"></div>
+      <p class="dash-footer">DSV · Group 3 · Data: PDSP K<sub>i</sub>, SIDER 4.1, PubChem · D3 v7</p>
+    </aside>
+  </main>
 
   <div id="tooltip" class="tooltip" hidden></div>
 
@@ -45,7 +40,7 @@
   <script src="https://d3js.org/d3.v7.min.js"></script>
   <script>window.d3 || document.write('<script src="lib/d3.v7.min.js"><\/script>')</script>
 
-  <!-- 1. shared helpers, 2. one file per view (order on the page comes from `order`), 3. start -->
+  <!-- 1. shared helpers, 2. one file per view (place on the grid comes from its id), 3. start -->
   <script src="shared/dashboard.js"></script>
   <script src="views/development.js"></script>
   <script src="views/confirmation.js"></script>

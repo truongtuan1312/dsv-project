@@ -22,32 +22,36 @@ Don't double-click `index.html`: the browser blocks `d3.csv` from `file://`, so 
 - **The intro is split up:** the brake/gas key sits once in the dashboard header (shared by all views), the
   question gets its own line, and "how to read" is a set of short chips.
 
-## 2. Data → marks and channels
-| Data | Type | Mark | Channel |
-|---|---|---|---|
-| Drug | categorical (N) | row | vertical position (sorted) |
-| pKi(H1) − pKi(SERT) | quantitative, diverging around 0 | bar | horizontal position/length from a zero baseline |
-| Direction (brake vs gas) | categorical, 2 values | bar | colour hue (purple/orange), redundant with direction |
-| % sleepiness, % sleeplessness | quantitative (ratio) | dot | horizontal position on one shared 0–50% axis |
-| gap between the two rates | quantitative | line (dumbbell) | length |
+## 2. Design: grouped dot plot (changed from the earlier two-panel chart)
+**Why visualise at all?** The headline alone fits in a sentence ("25% vs 10%"). The chart earns its place
+because the full message has three parts you only see when every medicine is shown: the groups differ, they
+**overlap a lot**, and a few medicines **break the pattern**. A single average hides all three.
 
-Why these choices:
-- Position on a common scale is the most effective channel for quantities, so both panels use it.
-- The balance axis is **symmetric around 0**, so "brake" and "gas" bars are directly comparable.
-- The same two hues mean the same thing in both panels (purple = sleep side, orange = awake side).
-  That links chemistry and experience without a second legend.
-- I used a dumbbell instead of grouped bars: one row per drug keeps the two panels aligned, and the
-  connector makes "which is bigger" pre-attentive.
-- Rejected options: pie (no comparison across drugs), dual-axis scatter (hard for non-experts), heatmap
-  (colour is a weaker channel for exact %).
+**Why this form:**
+| Data | Mark | Channel |
+|---|---|---|
+| Which pedal (brake / balanced / gas) | row (band) | vertical position + colour (redundant) |
+| % felt sleepy (or trouble sleeping) | dot | horizontal position on one 0–50% axis |
+| Typical medicine per group (median, n ≥ 3) | black line | position |
 
-## 3. Interaction (same pattern as Lab 05)
-- `pointerenter` / `pointermove` / `pointerleave` → tooltip with the exact pKi, the rates **and the number of
-  reports behind each rate**, so a reader can see when a rate rests on only 2 reports.
-- `click` → pin (the hover and pin states are kept separate). `Escape` or a second click → unpin. While a row
-  is pinned, the other rows are dimmed.
-- Sort buttons: by chemistry, by sleepiness or by sleeplessness. The keyed data join (`d => d.drug`) plus a
-  staggered transition keeps each row identifiable while it moves.
+- Every dot sits on the same axis, so "brake-heavy medicines sit further right" is visible at a glance.
+- Colour only marks the group (what the medicine does), never the outcome, so it doesn't assume the
+  conclusion. Outcomes switch with the Show switch at the top of the page.
+- The brake-vs-gas number (log units, meaningless to non-experts) is only used to form the groups. Cut-off ±0.5.
+- Names are drawn only where they fit (collision check with `getBBox`), exceptions first; every medicine
+  is in the tooltip. In the single view the three exceptions also get a short note.
+- The median is used as the "typical" value so Clomipramine (50%) doesn't drag the gas group's average.
+- The medicine-type caveat: all brake-heavy medicines here are antipsychotics and all gas-heavy ones are
+  antidepressants, so type and pedal can't be separated with this data.
+- A dumbbell chart (both side effects per medicine) was tried and dropped: the dot plot makes the one
+  message (groups differ but overlap) clearer. The dashboard still uses three forms: heatmap + bars,
+  scatter + histogram, dot plot.
+
+## 3. Interaction
+- Hover a dot → tooltip with both rates **and the number of reports behind each**, plus a note for the three
+  exceptions; the medicine lights up in all three views. Click keeps it; Esc clears.
+- Click a group name ("Brake-heavy") → those medicines are highlighted in every view.
+- The Show switch moves the dots and the typical lines with a keyed transition (`d => d.drug`).
 
 ## 4. Data fixes made before charting (in `src/`)
 1. **Substring drug matching → exact matching.** "Amphetamine" used to pull in MDMA and ~20 analogues,

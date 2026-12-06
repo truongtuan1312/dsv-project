@@ -18,30 +18,29 @@ The view lives in `views/development.js` and uses the shared framework (`shared/
   5-HT2A (0.48) and D2 (0.43) were higher. The takeaways are computed in `render()`, so they update if the data changes.
   If a pipeline change ever makes H1 the top spot, the **title must be rewritten** (it is the only static claim).
 
-## 2. Data → marks and channels
+## 2. Design: heatmap + bar chart (changed from 6 small scatterplots)
 | Data | Type | Mark | Channel |
 |---|---|---|---|
-| Docking spot | categorical (6) | panel | small multiples (2 × 3 grid), position |
-| Grip (pKi) at that spot | quantitative | dot | horizontal position, **one shared axis for all panels** |
-| % felt sleepy / trouble sleeping | quantitative (ratio) | dot | vertical position, shared 0–50% axis |
-| Brake / gas / other | categorical | dot + panel title | colour: purple, orange, grey (shared key) |
-| Link strength (Spearman ρ), n | quantitative | text | panel subtitle |
+| Medicine | categorical | row | vertical position, **sorted by the chosen %** |
+| Docking spot | categorical (6) | column | horizontal position, **sorted by link strength** |
+| Grip (pKi 5–10) | quantitative | cell | shade (light → dark) in the spot's hue: purple brake, orange gas, grey others |
+| % felt sleepy / trouble sleeping | quantitative (ratio) | bar | length on a shared 0–50% axis |
+| Which pedal the medicine presses harder | categorical | bar | colour (shared key) |
+| Link strength (Spearman ρ) | quantitative | text + small bar | column header |
 
 Why:
-- Small multiples with **shared scales** let the reader compare slopes across spots without reading tick labels.
-  A single scatter with six colours would break the three-colour rule.
-- Only the brake and gas panels are coloured. The four other spots are grey, as the style guide requires.
+- The question is "which spot goes with sleepiness?". With rows sorted by sleepiness, a spot that matters
+  shows as a column that is **dark at the top and light at the bottom**, and the columns are already ranked
+  by link strength, so the answer is the left-most column. Six scatterplots asked the reader to compare six slopes.
+- The other two views are a scatter and a dumbbell chart, so the dashboard now uses three different forms.
+- Blank (outlined) cells = no PDSP value. Floor values (pKi 5) are the lightest shade.
 - Spearman (rank) rather than Pearson: rates are skewed and several grips sit at the 5.0 floor.
-- Rejected: a heatmap of ρ (hides the drugs and the floor values), one scatter with a spot dropdown (no
-  side-by-side comparison).
 
 ## 3. Interaction
-- `Dash.hoverPin` on **all dots at once**. Each drug is one data object shared by its dots in every panel,
-  so pinning a drug dims every other drug in all six panels and you can follow it across spots.
-  The tooltip lists the drug's grip at every spot and the `(from n reports)` count.
-- Buttons **Felt sleepy / Trouble sleeping** move the dots with a 750 ms staggered transition (keyed by drug)
-  and update each panel's link strength. Drugs without the chosen rate are hidden rather than removed,
-  so the hover wiring is kept.
+- Hover a row → tooltip with every grip and the `(from n reports)` count; the medicine is highlighted in all
+  three views. Click keeps it highlighted.
+- The Show switch re-sorts rows (by the new %) and columns (by the new link strength) with a 750 ms keyed
+  transition, so each medicine and spot can be followed while it moves. Medicines without that rate drop out.
 
 ## 4. Limitations
 - Each panel has a different set of drugs (16–20), because PDSP doesn't measure every drug at every spot.

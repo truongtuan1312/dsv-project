@@ -1,8 +1,17 @@
 # Dashboard style guide (read before building your view)
 
-The dashboard has **three views on one page**: 1 · Development, 2 · Confirmation, 3 · Communication.
-They share one data load, one colour key, one layout and one interaction pattern, so the page reads as
-one product rather than three separate charts. You only write **one file: `viz/views/<your-view>.js`**.
+The dashboard shows **three views on ONE screen**, all built from the same data:
+1 · Development (top left), 2 · Confirmation (top right), 3 · Communication (bottom, full width), and a
+right-hand column with the takeaways of whichever view you point at.
+They share one data load, one colour key, one **Show** switch (felt sleepy / trouble sleeping) and one
+**linked highlight**: point at a medicine in any view and it lights up in all three. You only write
+**one file: `viz/views/<your-view>.js`**.
+
+**Two modes, same page, same data:** *All views* (the overview, `#overview`) and each view on its own
+(`#development`, `#confirmation`, `#communication`, via the tabs or the **Open ⤢** button).
+`render()` gets `detail`: `false` in the overview, so keep the chart lean (no long annotations), and
+`true` when the view is open on its own, so add your extra labels and notes there. The overview shows only
+your takeaway headlines; the single view shows the bullets too, so **put the key point in the headline**.
 
 ## 1. Run it
 ```bash
@@ -48,24 +57,30 @@ because a change there affects all three views.
 | `source` | Datasets and any filtering | "PDSP K<sub>i</sub>, SIDER 4.1" |
 | `owner` | Name (student ID) | |
 
-**Every view gets the same section skeleton, built automatically:** kicker → title → question →
-how-to-read chips → controls → chart → takeaway list → source and owner. Don't add your own headings,
-paragraphs or legends outside it.
+**Every view gets the same panel, built automatically:** number + kicker → title (claim) → question →
+"How to read" pop-up (your `howToRead` + `source` + owner) → chart. Your takeaways go to the right-hand
+column. Don't add your own headings, paragraphs, legends or buttons: the page has one Show switch.
 
 ## 4. Colour (the most important rule)
 | Colour | Means | Use |
 |---|---|---|
-| Purple `Dash.COLORS.brake` | H1 / **sleepiness** | only for these |
-| Orange `Dash.COLORS.gas` | SERT / **sleeplessness** | only for these |
-| Grey `Dash.COLORS.neutral` | anything else (other receptors, all drugs) | default |
+| Purple `Dash.COLORS.brake` | **the brake (H1)**: a brake-heavy medicine, or brake grip | only for this |
+| Orange `Dash.COLORS.gas` | **the gas (SERT)**: a gas-heavy medicine, or gas grip | only for this |
+| Grey `Dash.COLORS.neutral` | everything else (balanced medicines, all medicines, other spots) | default |
+
+Colour marks **what the medicine does in the brain** (brake or gas). It never marks the *outcome*
+(feeling sleepy or trouble sleeping): put outcomes on an axis, or switch between them with buttons.
+Giving one colour both meanings would quietly assume that the brake *causes* sleepiness, which is
+exactly what we are trying to test.
 
 - Never use purple or orange for anything else. A reader learns the key once, in the header.
 - No other hues. To separate more groups, use shape, position or small multiples, not new colours.
 - Use colour for meaning only, never just for decoration.
 
 ## 5. Layout and axes
-- Always use `Dash.svg(chart, innerHeight, ariaLabel)`. It sets the same width (1000) and margins
-  (`left: 120` for labels, `right: 170` for annotations) in every view.
+- Always use `Dash.svg(chart, ariaLabel, margin?)`. The SVG fills your panel and gives you
+  `innerW` / `innerH`. **Size everything from those**, never fixed pixels: the panel changes size with the
+  window, and the view is re-drawn automatically when it does.
 - Every axis gets a plain label that says the direction (`"presses the brake harder →"`, `"↑ patients out of 100 who felt sleepy"`). Use classes
   `axis`, `grid` and `axis-label`.
 - Rates (%) start at **0**. Grip axes may use `.nice()` around the data.
@@ -73,14 +88,20 @@ paragraphs or legends outside it.
 - Label the 2–3 most important points directly on the chart (class `annot`), not every point.
 
 ## 6. Interaction (same in every view)
-- `Dash.hoverPin(selection, d => html)`: hover shows the tooltip, click pins it, Esc unpins. Don't write your
-  own tooltip.
+- `Dash.hoverPin(selection, d => html)`: hover shows the tooltip **and highlights that medicine in every
+  view**; click keeps it highlighted (click more to compare several); Esc clears. Don't write your own tooltip.
+- Tiny or crowded dots: `Dash.hoverNearest(rect, () => items, d => [x, y], d => html)` picks the nearest dot
+  (Delaunay). Marks that should only follow the highlight: `Dash.link(selection)`.
+- Each mark's data must be the medicine object from `data` (it has `d.drug`), so the views can find it.
+- To highlight several medicines from your view: `Dash.select([names])`; `Dash.on("clear", fn)` tells you
+  when the highlight is cleared.
 - Tooltip order: **name (bold) → plain sentence(s) → rates with `(from n reports)` → technical numbers last, in a small `<span class="sci">`**.
-- Controls: `Dash.buttons(controls, "Label:", [{key, label}], onPick)`. When marks move, use a keyed join
+- The Show switch: `render({ chart, data, metric })` gets the current metric, and you return
+  `update(metric, animate)`, which the page calls when the switch changes. When marks move, use a keyed join
   (`d => d.drug`) and a ~750 ms transition so each drug stays trackable.
 
 ## 7. Takeaways (line by line, in plain language)
-Return `{ takeaways: [...] }` from `render()`. They appear under the chart as a list titled **"What this shows"**.
+Return `{ update, takeaways: [...] }` from `render()`. Takeaways appear in the right-hand column **"What this shows"** when someone points at your view.
 Each item has a **category tag**, **one short headline sentence**, and then **one bullet per supporting fact**.
 Don't pack two ideas into one sentence; split them into bullets.
 
@@ -88,7 +109,7 @@ Don't pack two ideas into one sentence; split them into bullets.
 { type: "holds",
   text: "Medicines that press the brake make people sleepier.",           // headline: the point
   points: ["<b>31%</b> of patients on Olanzapine, Quetiapine or Clozapine felt sleepy, while only <b>13%</b> on Fluvoxamine, Sertraline or Paroxetine did."],
-  stat: "link strength 0.50 on a 0-to-1 scale" }                        // optional, shown small
+  stat: "link strength 0.50 on a −1 to +1 scale" }                        // optional, shown small
 ```
 
 Renders as:
@@ -125,7 +146,7 @@ Only the small source line ("For experts. …") may be technical.
 | insomnia, sleeplessness | trouble sleeping |
 | drug, ligand, compound | medicine |
 | % reporting, incidence, frequency | "**31%** of patients felt sleepy" (whole numbers) |
-| ρ, r, correlation | "link strength 0.50 on a 0-to-1 scale" (put it in `stat`, small) |
+| ρ, r, correlation | "link strength 0.50 on a −1 to +1 scale" (put it in `stat`, small) |
 | p-value, significant | "could be luck" / "unlikely to be luck" |
 | n = 16 | "16 medicines" |
 | 5-HT2A, alpha1, M1, dopamine … | "other calming spots" / "a different brain chemical" |
@@ -145,10 +166,11 @@ Only the small source line ("For experts. …") may be technical.
 - [ ] No medical or statistics terms anywhere a reader will see (section 7b word list).
 - [ ] Only purple, orange and grey are used, with the meanings above.
 - [ ] Axes are labelled with units, and rates start at 0.
-- [ ] Hover, click-pin and Esc work, and the tooltip shows `(n reports)`.
+- [ ] Hover highlights the medicine in all three views, click keeps it, Esc clears, and the tooltip shows `(n reports)`.
+- [ ] The Show switch moves your marks, and the view still looks right after resizing the window.
 - [ ] There are 3–5 takeaway lines in plain language, including a caveat, and no hard-coded numbers.
 - [ ] The console shows `[your-id] N of 32 drugs have …` and no errors.
-- [ ] The page still works after you scroll through all three views.
+- [ ] All three views fit on one laptop screen without scrolling.
 
 ## 9. Git workflow
 ```bash

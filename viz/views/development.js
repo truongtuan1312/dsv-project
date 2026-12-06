@@ -1,6 +1,9 @@
-// View 1: Development (exploration). Small multiples: grip at each of six docking spots vs. how many
-// patients felt sleepy (or had trouble sleeping). Which spot goes with which outcome?
+// View 1: Development (exploration). Heatmap: medicines (rows) × docking spots (columns), cell shade = grip,
+// with a bar per medicine for the % of patients who felt sleepy (or had trouble sleeping).
+// Rows are sorted by that %, columns by how closely the spot goes with it, so a spot that "matters"
+// shows a dark column at the top fading to light at the bottom.
 // Rules: viz/STYLEGUIDE.md. Notes: viz/NOTES-development.md.
+// D3: scaleBand matrix, per-column sequential colour scales, keyed re-sorting with transitions, linked highlight.
 
 Dash.register({
   id: "development",
@@ -10,110 +13,122 @@ Dash.register({
   title: "The brake is not the only spot that goes with feeling sleepy",
   question: "Which docking spot in the brain goes with feeling sleepy?",
   howToRead: [
-    ["Each box", "one docking spot (purple = brake, orange = gas, grey = other spots)"],
-    ["Each dot", "one medicine"],
-    ["Across", "how hard the medicine presses that spot (grip)"],
-    ["Up", "out of 100 patients, how many felt sleepy (or had trouble sleeping, see buttons)"],
+    ["Each row", "one medicine, sleepiest at the top (bar on the right = % of its patients who felt sleepy)"],
+    ["Each column", "one docking spot. Darker cell = the medicine presses that spot harder; blank = no data"],
+    ["Columns", "sorted by \"link\": how closely pressing that spot goes with sleepiness (0 = not at all, 1 = perfectly)"],
+    ["What to look for", "a column that is dark at the top and light at the bottom goes with sleepiness"],
   ],
-  source: "For experts. Binding: PDSP K<sub>i</sub>, median pK<sub>i</sub> per drug–receptor (H1, SERT, M1, 5-HT2A, D2, α1). " +
-    "Side effects: SIDER 4.1, MedDRA PT, drug arm only, exact % reports. Each panel uses every drug with that pK<sub>i</sub> and the chosen rate; " +
-    "link strength = Spearman ρ. pK<sub>i</sub> 5.0 usually means “no binding up to 10 µM” (a floor), not a measured value.",
+  source: "For experts. Binding: PDSP K<sub>i</sub>, median pK<sub>i</sub> per drug–receptor (H1, SERT, M1, 5-HT2A, D2, α1); shade scale pK<sub>i</sub> 5–10. " +
+    "Side effects: SIDER 4.1, MedDRA PT, drug arm only, exact % reports. Link = Spearman ρ over drugs with that pK<sub>i</sub> and the chosen rate. " +
+    "pK<sub>i</sub> 5.0 usually means “no binding up to 10 µM” (a floor), not a measured value.",
 
-  render({ chart, controls, data: all }) {
-    const { COLORS, fmt } = Dash;
-    // Console check required by the style guide (panels filter further, per spot).
+  render({ chart, data: all, metric, detail }) {
+    const { COLORS, fmt, METRICS } = Dash;
     Dash.complete(all, ["sedation"], "development");
 
-    // The six spots. Brake and gas keep their colours; every other spot is grey.
+    // The six spots. Brake and gas keep their hue; every other spot is shaded in grey.
     const SPOTS = [
       { key: "h1", name: "Brake", sci: "H1", color: COLORS.brake },
       { key: "sert", name: "Gas", sci: "SERT", color: COLORS.gas },
-      { key: "alpha1", name: "Other calming spot", sci: "α1", color: COLORS.neutral },
-      { key: "ht2a", name: "Other calming spot", sci: "5-HT2A", color: COLORS.neutral },
-      { key: "d2", name: "Other spot", sci: "D2", color: COLORS.neutral },
-      { key: "m1", name: "Other spot", sci: "M1", color: COLORS.neutral },
+      { key: "alpha1", name: "Other", sci: "α1", color: "#3a3a3a" },
+      { key: "ht2a", name: "Other", sci: "5-HT2A", color: "#3a3a3a" },
+      { key: "d2", name: "Other", sci: "D2", color: "#3a3a3a" },
+      { key: "m1", name: "Other", sci: "M1", color: "#3a3a3a" },
     ];
-    const OUTCOMES = {
-      sedation: { label: "felt sleepy", n: "sedN" },
-      insomnia: { label: "had trouble sleeping", n: "insN" },
-    };
     const rows = (spot, out) => all.filter((d) => Number.isFinite(d[spot.key]) && Number.isFinite(d[out]));
     const rho = (spot, out) => {
       const r = rows(spot, out);
       return { n: r.length, rho: Dash.spearman(r.map((d) => d[spot.key]), r.map((d) => d[out])) };
     };
+    // Grip 5 (≈ no grip) → 10 (very strong), light → dark in the spot's own hue.
+    SPOTS.forEach((s) => { s.shade = d3.scaleSequential(d3.interpolateRgb("#f6f6f8", s.color)).domain([5, 10]).clamp(true); });
 
-    // ---- small-multiple grid inside the shared SVG ----
-    const cols = 3, gapX = 40, gapY = 74, ph = 160;
-    const { g, innerW } = Dash.svg(chart, 2 * ph + gapY,
-      "Six small charts, one per docking spot: how hard each medicine presses the spot, and how many patients felt sleepy");
-    const pw = (innerW - gapX * (cols - 1)) / cols;
+    const meds = all.filter((d) => Number.isFinite(d.sedation) || Number.isFinite(d.insomnia));
 
-    // One shared 0–max% axis for both outcomes, so switching keeps the scale.
-    const yMax = Math.ceil(d3.max(all, (d) => Math.max(d.sedation || 0, d.insomnia || 0)) / 10) * 10;
-    const y = d3.scaleLinear().domain([0, yMax]).range([ph, 0]);
-    // One shared grip axis for all panels, so boxes compare directly.
-    const gripAll = SPOTS.flatMap((s) => all.map((d) => d[s.key])).filter(Number.isFinite);
-    const x = d3.scaleLinear().domain(d3.extent(gripAll)).nice().range([0, pw]);
+    // ---- layout: names | heatmap | bars ----
+    const { g, innerW, innerH } = Dash.svg(chart,
+      "Heatmap of medicines by docking spot, shaded by grip, with a bar for the share of patients who felt sleepy",
+      { top: detail ? 46 : 40, right: 34, bottom: 22, left: detail ? 104 : 94 });
+    const heatW = Math.min(innerW * 0.6, SPOTS.length * (detail ? 92 : 56));
+    const barX0 = heatW + 14, barW = innerW - barX0;
+    const xCol = d3.scaleBand().range([0, heatW]).paddingInner(0.06);
+    const yRow = d3.scaleBand().range([0, innerH]).paddingInner(0.12);
+    const yMax = Math.ceil(d3.max(meds, (d) => Math.max(d.sedation || 0, d.insomnia || 0)) / 10) * 10;
+    const xBar = d3.scaleLinear().domain([0, yMax]).range([0, barW]);
 
-    let outcome = "sedation";
-    const panels = g.selectAll("g.panel").data(SPOTS).join("g").attr("class", "panel")
-      .attr("transform", (s, i) => `translate(${(i % cols) * (pw + gapX)},${Math.floor(i / cols) * (ph + gapY)})`);
+    // Column headers: spot name + link value + a small bar for the link.
+    const heads = g.append("g").selectAll("g").data(SPOTS, (s) => s.key).join("g");
+    heads.append("text").attr("class", "panel-title").attr("text-anchor", "middle").attr("y", -26)
+      .style("fill", (s) => (s.key === "h1" || s.key === "sert" ? s.color : COLORS.ink))
+      .text((s) => (s.key === "h1" || s.key === "sert" ? s.name : s.sci));
+    heads.append("text").attr("class", "panel-sub link-val").attr("text-anchor", "middle").attr("y", -13);
+    g.append("text").attr("class", "panel-sub").attr("x", -6).attr("y", -13).attr("text-anchor", "end").text("link");
+    heads.append("rect").attr("class", "link-bar").attr("y", -8).attr("height", 3).attr("fill", COLORS.ink);
 
-    panels.each(function (s, i) {
-      const p = d3.select(this);
-      p.append("g").attr("class", "grid").call(d3.axisLeft(y).ticks(4).tickSize(-pw).tickFormat(""));
-      p.append("g").attr("class", "axis").attr("transform", `translate(0,${ph})`).call(d3.axisBottom(x).ticks(5));
-      p.append("g").attr("class", "axis").call(d3.axisLeft(y).ticks(4).tickFormat((v) => v + "%"));
-      const t = p.append("text").attr("class", "panel-title").attr("y", -24).style("fill", s.color); // style, since the CSS rule `svg text` would override a fill attribute
-      t.append("tspan").text(s.name + " ");
-      t.append("tspan").attr("class", "panel-sub").text(`(${s.sci})`);
-      p.append("text").attr("class", "panel-sub rho").attr("y", -10);
-      p.append("text").attr("class", "axis-label").attr("x", pw).attr("y", ph + 32)
-        .attr("text-anchor", "end").text("presses harder →");
-    });
-    g.append("text").attr("class", "axis-label").attr("x", -110).attr("y", -46).text("↑ patients out of 100 who…");
-    const yLabel = g.append("text").attr("class", "axis-label").attr("x", -110).attr("y", -34);
+    // Bar axis
+    const barAxis = g.append("g").attr("class", "axis").attr("transform", `translate(${barX0},${innerH})`);
+    g.append("g").attr("class", "grid").attr("transform", `translate(${barX0},${innerH})`)
+      .call(d3.axisBottom(xBar).ticks(4).tickSize(-innerH).tickFormat(""));
+    const barTitle = g.append("text").attr("class", "panel-title").attr("x", barX0).attr("y", -26);
+    g.append("text").attr("class", "panel-sub").attr("x", barX0).attr("y", -13).text("% of patients");
+    g.append("text").attr("class", "panel-sub").attr("x", 0).attr("y", innerH + 16)
+      .text("lighter → darker: presses the spot harder");
 
-    // Dots are created once, for every medicine with that grip and at least one rate (keyed by drug).
-    // Every medicine is one data object shared by its dots in all six boxes, so hovering one dot
-    // highlights the same medicine everywhere (Dash.hoverPin compares data objects).
-    panels.each(function (s) {
-      d3.select(this).selectAll("circle.dot")
-        .data(all.filter((d) => Number.isFinite(d[s.key]) && (Number.isFinite(d.sedation) || Number.isFinite(d.insomnia))), (d) => d.drug)
-        .join("circle").attr("class", "dot").attr("r", 5)
-        .attr("cx", (d) => x(d[s.key])).attr("cy", ph)
-        .attr("fill", s.color).attr("fill-opacity", 0.85);
-    });
-    const dots = g.selectAll("circle.dot");
+    // One row group per medicine (keyed), so rows slide when the order changes.
+    const rowG = g.append("g").selectAll("g.hm-row").data(meds, (d) => d.drug).join("g").attr("class", "hm-row");
+    const name = rowG.append("text").attr("class", "dot-label linked-label").attr("x", -6).attr("text-anchor", "end")
+      .attr("dy", "0.35em").text((d) => d.drug);
+    const cells = rowG.selectAll("rect.cell").data((d) => SPOTS.map((s) => ({ drug: d.drug, d, s, v: d[s.key] })))
+      .join("rect").attr("class", "cell").attr("rx", 2)
+      .attr("fill", (c) => (Number.isFinite(c.v) ? c.s.shade(c.v) : "#fff"))
+      .attr("stroke", (c) => (Number.isFinite(c.v) ? "none" : "#e4e6ea"));
+    const bars = rowG.append("rect").attr("class", "bar").attr("x", barX0).attr("rx", 2).attr("fill", Dash.groupColor);
+    const vals = rowG.append("text").attr("class", "panel-sub").attr("dy", "0.35em");
+    Dash.link(cells); Dash.link(bars);
 
-    function draw(animate) {
-      yLabel.text(OUTCOMES[outcome].label);
-      panels.each(function (s) {
-        const r = rho(s, outcome);
-        d3.select(this).select("text.rho").text(`link strength ${fmt.rho(r.rho)} · ${r.n} medicines`);
-      });
-      // Medicines without the chosen rate are hidden (not removed), so the hover wiring stays.
-      dots.attr("display", (d) => (Number.isFinite(d[outcome]) ? null : "none"))
-        .transition().duration(animate ? 750 : 0).delay((d, i) => (animate ? (i % 32) * 10 : 0))
-        .attr("cy", (d) => (Number.isFinite(d[outcome]) ? y(d[outcome]) : ph));
-    }
-    draw(false);
-
-    Dash.hoverPin(dots, (d) => {
-      const o = OUTCOMES[outcome];
-      const grips = SPOTS.filter((s) => Number.isFinite(d[s.key]))
-        .map((s) => `${s.sci} ${fmt.pKi(d[s.key])}`).join(" · ");
+    // Hover anywhere on a row (transparent strip on top).
+    const hits = rowG.append("rect").attr("class", "hover-surface").attr("x", -92).attr("width", innerW + 110);
+    const tipHtml = (d) => {
+      const o = METRICS[outcome];
+      const grips = SPOTS.filter((s) => Number.isFinite(d[s.key])).map((s) => `${s.sci} ${fmt.pKi(d[s.key])}`).join(" · ");
       return `<strong>${d.drug}</strong><br>
         ${Math.round(d[outcome])}% of patients ${o.label} <span class="sci">(from ${d[o.n]} reports)</span><br>
-        Its dot lights up in every box where we know its grip.<br>
         <span class="sci">Grip: ${grips}</span>`;
-    });
+    };
+    Dash.hoverPin(hits, tipHtml);
 
-    Dash.buttons(controls, "Show:", [
-      { key: "sedation", label: "Felt sleepy" },
-      { key: "insomnia", label: "Trouble sleeping" },
-    ], (key) => { outcome = key; draw(true); });
+    let outcome = metric;
+    function update(m, animate) {
+      outcome = m;
+      const t = (sel) => (animate ? sel.transition().duration(750) : sel.interrupt());
+
+      // Columns: strongest link first. Rows: highest % first; medicines without this rate drop out.
+      const links = new Map(SPOTS.map((s) => [s.key, rho(s, m)]));
+      xCol.domain(SPOTS.slice().sort((a, b) => links.get(b.key).rho - links.get(a.key).rho).map((s) => s.key));
+      const shown = meds.filter((d) => Number.isFinite(d[m])).sort((a, b) => b[m] - a[m]);
+      yRow.domain(shown.map((d) => d.drug));
+      const on = (d) => yRow.domain().includes(d.drug);
+      const ry = (d) => (on(d) ? yRow(d.drug) : innerH);
+
+      t(heads).attr("transform", (s) => `translate(${xCol(s.key) + xCol.bandwidth() / 2},0)`);
+      heads.select(".link-val").text((s) => fmt.rho(links.get(s.key).rho));
+      t(heads.select(".link-bar")).attr("x", (s) => -Math.max(0, links.get(s.key).rho) * xCol.bandwidth() / 2)
+        .attr("width", (s) => Math.max(0, links.get(s.key).rho) * xCol.bandwidth());
+
+      rowG.attr("display", (d) => (on(d) ? null : "none"));
+      t(rowG).attr("transform", (d) => `translate(0,${ry(d)})`);
+      const h = yRow.bandwidth();
+      name.attr("y", h / 2).style("font-size", Math.min(11, h + 1) + "px");
+      t(cells).attr("x", (c) => xCol(c.s.key)).attr("width", xCol.bandwidth()).attr("height", h);
+      t(bars).attr("height", h).attr("width", (d) => (on(d) ? xBar(d[m]) : 0));
+      vals.attr("y", h / 2).style("font-size", Math.min(10.5, h) + "px");
+      t(vals).attr("x", (d) => barX0 + (on(d) ? xBar(d[m]) : 0) + 4).text((d) => (on(d) ? Math.round(d[m]) + "%" : ""));
+      hits.attr("y", -yRow.step() * 0.06).attr("height", yRow.step());
+
+      barTitle.text(m === "sedation" ? "Felt sleepy" : "Trouble sleeping");
+      barAxis.call(d3.axisBottom(xBar).ticks(4).tickSizeOuter(0).tickFormat((v) => v + "%"));
+    }
+    update(outcome, false);
 
     // ---- takeaways: all numbers computed ----
     const sed = SPOTS.map((s) => ({ ...s, ...rho(s, "sedation") })).sort((a, b) => b.rho - a.rho);
@@ -127,10 +142,11 @@ Dash.register({
     const atFloor = all.filter((d) => SPOTS.some((s) => d[s.key] === 5)).length;
 
     return {
+      update,
       takeaways: [
-        { type: "holds", stat: `link strength ${fmt.rho(brake.rho)} on a 0-to-1 scale`,
-          text: "Medicines that press the brake harder tend to make more people sleepy.",
-          points: [`But the brake comes only <b>${ordinal}</b> of the six spots.`] },
+        { type: "holds", stat: `link strength ${fmt.rho(brake.rho)} on a −1 to +1 scale`,
+          text: `The brake goes with sleepiness, but it ranks only ${ordinal} of six spots.`,
+          points: ["Medicines that press the brake harder tend to make more people sleepy."] },
         { type: "exception",
           text: `${strongerThanBrake.length === 1 ? "One other spot goes" : strongerThanBrake.length + " other spots go"} with sleepiness more closely than the brake.`,
           points: strongerThanBrake.map((s) => `${label(s)}: link strength <b>${fmt.rho(s.rho)}</b>.`)
@@ -140,7 +156,7 @@ Dash.register({
           points: [`No spot links strongly to trouble sleeping. The closest is ${label(ins[0])} (link strength ${fmt.rho(ins[0].rho)}).`] },
         { type: "caveat",
           text: "This is a first look, not proof.",
-          points: [`Each box has only <b>${minN}–${maxN}</b> medicines.`,
+          points: [`Each spot has data for only <b>${minN}–${maxN}</b> medicines.`,
             `For <b>${atFloor}</b> medicines, at least one grip is just the lowest value the lab could measure.`,
             "View 2 checks whether the brake-vs-gas pattern could be luck."] },
       ],
