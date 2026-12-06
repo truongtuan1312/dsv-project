@@ -16,6 +16,7 @@ Dash.register({
     ["Dashed line", "the overall trend: if it slopes up, binding H1 more goes with more sleepiness"],
     ["Right, grey hill", "how strong the link looks in 5,000 random shuffles of the same data: what luck alone gives"],
     ["Black line", "the real data. The further it sits in the tail of the hill, the less likely it is to be luck"],
+    ["Shuffle the data", "mixes up the sleepiness numbers at random and drops each new link into the hill, so you can watch how luck alone behaves"],
     ["Tip", "drag a box over dots on the left to highlight those medicines in every view"],
   ],
   source: "For experts. Balance = median pK<sub>i</sub>(H1) − pK<sub>i</sub>(SERT), PDSP. Rates: SIDER 4.1, MedDRA PT, drug arm only, exact %. " +
@@ -69,7 +70,7 @@ Dash.register({
     const yMax = Math.ceil(d3.max(data, (d) => Math.max(d.sedation, d.insomnia)) / 10) * 10;
     const y = d3.scaleLinear().domain([0, yMax]).range([innerH, 0]);
 
-    g.append("text").attr("class", "panel-title").attr("y", -30).text("Real data");
+    const scatterTitle = g.append("text").attr("class", "panel-title").attr("y", -30).text("Real data");
     const yLabel = g.append("text").attr("class", "axis-label axis-dir").attr("y", -10);
     g.append("g").attr("class", "grid").call(d3.axisLeft(y).ticks(5).tickSize(-sw).tickFormat(""));
     g.append("g").attr("class", "axis").attr("transform", `translate(0,${innerH})`)
@@ -94,7 +95,6 @@ Dash.register({
       });
     const brushG = g.append("g").attr("class", "brush").call(brush);
     Dash.on("clear", () => brushG.call(brush.move, null));
-    Dash.on("metric", () => brushG.call(brush.move, null));   // dots move, so the box no longer fits them
 
     const trend = g.append("line").attr("class", "trend-line");
     const trendLabel = g.append("text").attr("class", "panel-sub").attr("text-anchor", "end");
@@ -160,15 +160,88 @@ Dash.register({
       pSub.text(detail ? verdict(t.p) : "");
     }
 
+    // ---- animated shuffle: shows how the "could it be chance?" test works ----
+    // The first DEMO_N shuffles are replayed with the same seed as the test, so each link shown
+    // here is one of the 5,000 in the histogram. Dots jump to the shuffled heights, the trend line
+    // follows, and each shuffled link drops into the histogram. Then the full 5,000 fill in.
+    const DEMO_N = 15, STEP = 700;
+    const btn = g.append("g").attr("class", "svg-btn").attr("transform", `translate(${sw},-46)`)
+      .attr("role", "button").attr("tabindex", 0);
+    btn.append("rect").attr("x", -128).attr("width", 128).attr("height", 24).attr("rx", 12);
+    const btnText = btn.append("text").attr("x", -64).attr("y", 16).attr("text-anchor", "middle");
+    let demo = null;
+    const setBtn = () => btnText.text(demo ? "■ Stop" : "▶ Shuffle the data");
+    setBtn();
+
+    function shuffledSets(key) {
+      const ys = data.map((d) => d[key]), rnd = mulberry32(SEED), out = [];
+      for (let k = 0; k < DEMO_N; k++) {
+        const z = ys.slice();
+        for (let i = z.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [z[i], z[j]] = [z[j], z[i]]; }
+        out.push(z);
+      }
+      return out;
+    }
+    function stopDemo(restore) {
+      if (!demo) return;
+      demo.timer.stop(); demo = null; setBtn();
+      dots.style("pointer-events", null); annots.style("display", null); scatterTitle.text("Real data");
+      hist.selectAll(".drop").remove();
+      if (restore) update(outcome, true);
+    }
+    function startDemo() {
+      const t = test(outcome), sets = shuffledSets(outcome), xs = data.map((d) => d.balance);
+      const bins = hist.selectAll("rect").data(), counts = bins.map(() => 0);
+      const hyDemo = d3.scaleLinear().domain([0, 4]).range([innerH, 44]);
+      const clampY = (v) => y(Math.max(0, Math.min(yMax, v)));
+      demo = { k: 0 }; setBtn();
+      dots.style("pointer-events", "none"); annots.style("display", "none"); scatterTitle.text("Shuffled data");
+      hist.selectAll("rect").interrupt().transition().duration(400).attr("y", innerH).attr("height", 0);
+      pLabel.text("Shuffling the sleepiness numbers…"); pSub.text("");
+
+      const step = () => {
+        if (!demo || !g.node().isConnected) return;
+        if (demo.k >= DEMO_N) {            // fast-forward: the other 4,985 shuffles
+          pLabel.text(`…and ${(N_SHUFFLES - DEMO_N).toLocaleString("en")} more shuffles`);
+          demo.timer = d3.timeout(() => stopDemo(true), 900);
+          return;
+        }
+        const z = sets[demo.k], r = t.perm[demo.k];
+        const mx = d3.mean(xs), my = d3.mean(z);
+        const slope = d3.sum(xs, (v, i) => (v - mx) * (z[i] - my)) / d3.sum(xs, (v) => (v - mx) ** 2);
+        const fit = (v) => my + slope * (v - mx);
+        dots.transition().duration(STEP * 0.6).attr("cy", (d, i) => y(z[i]));
+        trend.transition().duration(STEP * 0.6).attr("y1", clampY(fit(-lim))).attr("y2", clampY(fit(lim)));
+        trendLabel.transition().duration(STEP * 0.6).attr("y", clampY(fit(lim)) - 7);
+        trendLabel.text(`shuffle · link ${fmt.rho(r)}`);
+
+        // The new link drops into its bin.
+        const bi = Math.max(0, bins.findIndex((b, i) => r >= b.x0 && (r < b.x1 || i === bins.length - 1)));
+        counts[bi] += 1;
+        const strong = Math.abs(r) >= Math.abs(t.obs) - 1e-12;
+        hist.append("circle").attr("class", "drop").attr("r", 4).attr("fill", strong ? COLORS.ink : COLORS.neutral)
+          .attr("cx", hxScale(r)).attr("cy", 40)
+          .transition().delay(STEP * 0.4).duration(STEP * 0.5).ease(d3.easeQuadIn)
+          .attr("cy", hyDemo(counts[bi])).remove()
+          .on("end", () => {
+            hist.selectAll("rect").filter((b, i) => i === bi)
+              .attr("y", hyDemo(counts[bi])).attr("height", innerH - hyDemo(counts[bi]));
+          });
+        demo.k += 1;
+        pLabel.text(`Shuffle ${demo.k} of ${N_SHUFFLES.toLocaleString("en")}: link ${fmt.rho(r)}`);
+        pSub.text(strong ? "as strong as the real data" : "weaker than the real data");
+        demo.timer = d3.timeout(step, STEP);
+      };
+      demo.timer = d3.timeout(step, 450);
+    }
+    btn.on("click", (e) => { e.stopPropagation(); demo ? stopDemo(true) : startDemo(); })
+      .on("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); demo ? stopDemo(true) : startDemo(); } });
+    Dash.on("metric", () => { stopDemo(false); brushG.call(brush.move, null); });   // dots move: stop the demo, drop the brush box
+
     Dash.hoverPin(dots, (d) => {
-      const o = METRICS[outcome], t = test(outcome);
-      const diff = Math.round(d[outcome] - t.fit(d.balance));
-      return `<strong>${d.drug}</strong><br>
-        ${Dash.groupOf(d) === "balanced" ? "Binds H1 and SERT about equally"
-          : Dash.groupOf(d) === "brake" ? "Binds <b>H1</b> more tightly than SERT" : "Binds <b>SERT</b> more tightly than H1"}<br>
-        ${Math.round(d[outcome])}% of patients ${o.label} <span class="sci">(from ${d[o.n]} reports)</span><br>
-        That is ${Math.abs(diff)} ${diff >= 0 ? "more" : "fewer"} out of 100 than the trend line expects.<br>
-        <span class="sci">H1 pKi ${fmt.pKi(d.h1)} · SERT pKi ${fmt.pKi(d.sert)} · difference ${fmt.signed(d.balance)}</span>`;
+      const diff = Math.round(d[outcome] - test(outcome).fit(d.balance));
+      return Dash.medTip(d, [["H1 − SERT", fmt.signed(d.balance)],
+        ["vs. trend", `${diff >= 0 ? "+" : "−"}${Math.abs(diff)} in 100`]]);
     });
     update(outcome, false);
 

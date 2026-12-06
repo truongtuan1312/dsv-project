@@ -1,8 +1,8 @@
 # Dashboard style guide (read before building your view)
 
 The dashboard shows **three views on ONE screen**, all built from the same data:
-1 · Development (top left), 2 · Confirmation (top right), 3 · Communication (bottom, full width), and a
-right-hand column with the takeaways of whichever view you point at.
+1 · Development (top left), 2 · Confirmation (top right), 3 · Communication (bottom, full width).
+There is no takeaways column on the page: the findings go in the report and slides.
 They share one data load, one colour key, one **Show** switch (felt sleepy / trouble sleeping) and one
 **linked highlight**: point at a medicine in any view and it lights up in all three. You only write
 **one file: `viz/views/<your-view>.js`**.
@@ -10,8 +10,8 @@ They share one data load, one colour key, one **Show** switch (felt sleepy / tro
 **Two modes, same page, same data:** *All views* (the overview, `#overview`) and each view on its own
 (`#development`, `#confirmation`, `#communication`, via the tabs or the **Open ⤢** button).
 `render()` gets `detail`: `false` in the overview, so keep the chart lean (no long annotations), and
-`true` when the view is open on its own, so add your extra labels and notes there. The overview shows only
-your takeaway headlines; the single view shows the bullets too, so **put the key point in the headline**.
+`true` when the view is open on its own, so add your extra labels and notes there. The page itself shows no
+takeaways; keep them in `render()` anyway, they are the computed text for the report and slides.
 
 ## 1. Run it
 ```bash
@@ -58,8 +58,7 @@ because a change there affects all three views.
 | `owner` | Name (student ID) | |
 
 **Every view gets the same panel, built automatically:** number + kicker → title (what is plotted) → question →
-"How to read" pop-up (your `howToRead` + `source` + owner) → chart. Your takeaways go to the right-hand
-column. Don't add your own headings, paragraphs, legends or buttons: the page has one Show switch.
+"How to read" pop-up (your `howToRead` + `source` + owner) → chart. Don't add your own headings, paragraphs, legends or buttons: the page has one Show switch.
 
 ## 4. Colour (the most important rule)
 | Colour | Means | Use |
@@ -89,7 +88,7 @@ exactly what we are trying to test.
 
 ## 6. Interaction (same in every view)
 - `Dash.hoverPin(selection, d => html)`: hover shows the tooltip **and highlights that medicine in every
-  view**; click keeps it highlighted (click more to compare several); Esc clears. Don't write your own tooltip.
+  view**; click keeps it highlighted (click more to compare several); Esc clears. Build the tooltip with `Dash.medTip(d, [[label, value], …])`: the same short stats card (sleepy %, trouble sleeping %, H1/SERT pKi, group) in every view, plus a few rows of your own.
 - Tiny or crowded dots: `Dash.hoverNearest(rect, () => items, d => [x, y], d => html)` picks the nearest dot
   (Delaunay). Marks that should only follow the highlight: `Dash.link(selection)`.
 - Each mark's data must be the medicine object from `data` (it has `d.drug`), so the views can find it.
@@ -101,7 +100,7 @@ exactly what we are trying to test.
   (`d => d.drug`) and a ~750 ms transition so each drug stays trackable.
 
 ## 7. Takeaways (line by line, in plain language)
-Return `{ update, takeaways: [...] }` from `render()`. Takeaways appear in the right-hand column **"What this shows"** when someone points at your view.
+Return `{ update, takeaways: [...] }` from `render()`. They are not shown on the page; they are the computed findings we copy into the report and slides.
 Each item has a **category tag**, **one short headline sentence**, and then **one bullet per supporting fact**.
 Don't pack two ideas into one sentence; split them into bullets.
 

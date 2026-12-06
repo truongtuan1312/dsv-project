@@ -189,6 +189,18 @@ const Dash = (() => {
     return selection;
   }
   // Marks you point at directly: hover = tooltip + highlight everywhere, click = keep highlighted.
+  // One short stats card per medicine, the same in every view. extra = [[label, value], ...] for view-specific rows.
+  const GROUP_NAME = { brake: "Mostly H1", balanced: "About equal", gas: "Mostly SERT" };
+  function medTip(d, extra = []) {
+    const rate = (v, n) => (Number.isFinite(v) ? `<b>${Math.round(v)}%</b> <span class="sci">(${n} reports)</span>` : '<span class="sci">no data</span>');
+    const pk = (v) => (Number.isFinite(v) ? fmt.pKi(v) : '<span class="sci">no data</span>');
+    const rows = [["Felt sleepy", rate(d.sedation, d.sedN)], ["Trouble sleeping", rate(d.insomnia, d.insN)],
+      ["H1 pKi", pk(d.h1)], ["SERT pKi", pk(d.sert)]];
+    if (groupOf(d)) rows.push(["Group", GROUP_NAME[groupOf(d)]]);
+    return `<strong>${d.drug}</strong><table class="tip-stats">` +
+      rows.concat(extra).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("") + "</table>";
+  }
+
   function hoverPin(selection, html) {
     link(selection).classed("hoverable", true)
       .on("pointerenter.dash", function (e, d) { setFocus(d.drug, this); showTip(e, html(d)); })
@@ -291,6 +303,7 @@ const Dash = (() => {
     d3.selectAll("#insight-tabs button").classed("active", (v) => v.id === id);
     d3.selectAll(".panel").classed("is-active", function () { return isOverview() && this.id === id; });
     const body = d3.select("#insights-body");
+    if (body.empty()) return;   // no takeaways column on the page (findings go in the report/slides)
     body.selectAll("*").remove();
     renderTakeaways(body.append("ul").attr("class", "takeaways"), takeaways[id], isOverview());
     if (isOverview()) {
@@ -440,7 +453,7 @@ const Dash = (() => {
   return {
     COLORS, MARGIN, METRICS, CUT, fmt, groupOf, groupColor,
     register, start, complete, spearman, svg, buttons,
-    link, hoverPin, hoverNearest, select, clearSelection, on,
+    link, hoverPin, hoverNearest, medTip, select, clearSelection, on,
     get metric() { return state.metric; },
   };
 })();

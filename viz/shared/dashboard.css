@@ -77,11 +77,11 @@ body.dash { height: 100vh; display: flex; flex-direction: column; overflow: auto
 
 .layout {
   flex: 1 0 auto; display: grid; gap: 12px; padding: 0 20px 14px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 310px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   grid-template-rows: minmax(300px, 1fr) minmax(300px, 1fr);
   grid-template-areas:
-    "development confirmation insights"
-    "communication communication insights";
+    "development confirmation"
+    "communication communication";
   min-height: 0; height: 0; /* with flex-grow: rows share the space left by the top bar */
 }
 
@@ -119,6 +119,11 @@ body.dash { height: 100vh; display: flex; flex-direction: column; overflow: auto
 .view-owner { font-size: 11px; color: var(--muted); }
 
 .panel-chart { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.svg-btn { cursor: pointer; }
+.svg-btn rect { fill: var(--ink); }
+.svg-btn text { fill: #fff; font-size: 12px; font-weight: 600; pointer-events: none; }
+.svg-btn:hover rect, .svg-btn:focus rect { fill: #3d4450; }
+.svg-btn:focus { outline: none; }
 .panel-chart svg { position: absolute; inset: 0; display: block; overflow: visible; }
 
 /* ---------- insights column ---------- */
@@ -145,12 +150,12 @@ body.dash { height: 100vh; display: flex; flex-direction: column; overflow: auto
 .mode-overview .panel-kicker, .mode-overview .panel-question, .mode-overview .panel-actions .info-btn:not(.open-btn) { display: none; }
 .mode-overview .panel-claim { font-size: 13.5px; }
 .mode-overview .panel { cursor: default; }
-/* Single view: one panel fills the grid next to its takeaways. */
+/* Single view: one panel fills the grid. */
 .mode-single .panel-actions .open-btn { display: none; }
 .mode-single .insight-tabs { display: none; }
 .mode-single .layout {
-  grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(360px, 1fr);
-  grid-template-areas: "main insights";
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(360px, 1fr);
+  grid-template-areas: "main";
 }
 .mode-single .panel { display: none; }
 .mode-single .panel.is-main { display: flex; grid-area: main !important; }
@@ -213,6 +218,9 @@ circle.is-focus { stroke: var(--ink); stroke-width: 2.5; }
   padding: 8px 10px; font-size: 12px; line-height: 1.45;
   box-shadow: 0 6px 22px rgba(16,24,40,.16); max-width: 280px;
 }
+.tip-stats { border-collapse: collapse; margin-top: 3px; }
+.tip-stats td { padding: 1px 0; vertical-align: top; }
+.tip-stats td:first-child { color: var(--muted); padding-right: 12px; white-space: nowrap; }
 .tooltip .hint { color: var(--muted); font-size: 10.5px; margin-top: 3px; }
 
 /* ---------- small or short screens: stack the views and let the page scroll ---------- */
@@ -223,9 +231,9 @@ circle.is-focus { stroke: var(--ink); stroke-width: 2.5; }
   .layout {
     height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
     grid-auto-rows: 420px;
-    grid-template-areas: "development" "confirmation" "communication" "insights";
+    grid-template-areas: "development" "confirmation" "communication";
   }
-  .mode-single .layout { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; grid-template-areas: "main" "insights"; }
+  .mode-single .layout { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; grid-template-areas: "main"; }
   .mode-single .panel.is-main { height: 520px; }
   .subbar { flex-wrap: wrap; }
 }
