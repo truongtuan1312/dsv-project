@@ -70,6 +70,7 @@ Dash.register({
     bands.append("text").attr("class", "row-label clickable-label").attr("x", -12).attr("y", yBand.bandwidth() / 2 - 6)
       .attr("text-anchor", "end").style("fill", (d) => d.color)
       .text((d) => SHORT[d.key])
+      // [CLICK] group name (Mostly H1 / About equal / Mostly SERT) -> Dash.select() -> applyHighlight()
       .on("click", (e, gr) => { e.stopPropagation(); Dash.select(byGroup(gr.key).map((d) => d.drug)); })
       .append("title").text("Click to highlight these medicines in every view");
     bands.append("text").attr("class", "panel-sub").attr("x", -12).attr("y", yBand.bandwidth() / 2 + 10)
@@ -163,6 +164,7 @@ Dash.register({
       if (t) t.on("end", afterAll); else afterAll();
     }
 
+    // [HOVER] / [CLICK] on a dot: handled by hoverPin() in shared/dashboard.js
     Dash.hoverPin(dots, (d) => Dash.medTip(d, [["Type", typeOf(d)]].concat(NOTES[d.drug] ? [["Note", NOTES[d.drug][0]]] : [])));
 
     update(metric, false);

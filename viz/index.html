@@ -14,10 +14,13 @@
         makes people drowsy, like old allergy pills. Blocking <b class="c-gas">SERT</b> (the serotonin transporter, target of SSRI antidepressants)
         can cause trouble sleeping.</p>
     </div>
+    <!-- [CLICK] buttons are created in shared/dashboard.js; click -> setMetric() -->
     <div class="toggle" id="metric-toggle" role="group" aria-label="Which side effect to show"></div>
   </header>
   <div class="subbar">
+    <!-- [CLICK] buttons are created in shared/dashboard.js; click -> go() -> setMode() -->
     <nav class="mode-nav" id="mode-nav" aria-label="Overview or one view"></nav>
+    <!-- [CLICK] the "Clear" button appears here; click -> clearSelection() -->
     <div class="selection-bar" id="selection" aria-live="polite"></div>
     <div class="legend" aria-label="Colour key">
       <span><i class="sw brake"></i>Binds H1 more</span>

@@ -95,6 +95,7 @@ Dash.register({
     // Short stats card; plus the four other receptors this view shows.
     const tipHtml = (d) => Dash.medTip(d, [["Other pKi", SPOTS.filter((s) => s.key !== "h1" && s.key !== "sert")
       .map((s) => `${s.sci} ${Number.isFinite(d[s.key]) ? fmt.pKi(d[s.key]) : "–"}`).join(" · ")]]);
+    // [HOVER] / [CLICK] on a heatmap row: handled by hoverPin() in shared/dashboard.js
     Dash.hoverPin(hits, tipHtml);
 
     let outcome = metric;
