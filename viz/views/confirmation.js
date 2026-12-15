@@ -83,6 +83,8 @@ Dash.register({
 
     // Brush first, so the dots stay on top and can still be pointed at.
     const brush = d3.brush().extent([[0, 0], [sw, innerH]])
+      // [DRAG] mouse released after drawing a box -> Dash.select() on the dots inside
+      // [CLICK] on empty chart area (no box) -> Dash.clearSelection()
       .on("end", ({ selection, sourceEvent }) => {
         if (!sourceEvent) return;                    // moved by code (e.g. "Clear"): ignore
         if (!selection) { Dash.clearSelection(); return; }
@@ -94,6 +96,7 @@ Dash.register({
         Dash.select(picked.map((d) => d.drug));
       });
     const brushG = g.append("g").attr("class", "brush").call(brush);
+    // [AUTO] runs when clearSelection() is called -> removes the drawn box
     Dash.on("clear", () => brushG.call(brush.move, null));
 
     const trend = g.append("line").attr("class", "trend-line");
@@ -234,10 +237,14 @@ Dash.register({
       };
       demo.timer = d3.timeout(step, 450);
     }
+    // [CLICK] "Shuffle the data" button -> startDemo(), or stopDemo() if it is running
     btn.on("click", (e) => { e.stopPropagation(); demo ? stopDemo(true) : startDemo(); })
+      // [KEY] Enter / Space on that button -> same as clicking it
       .on("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); demo ? stopDemo(true) : startDemo(); } });
+    // [AUTO] runs when the Show switch changes (setMetric) -> stopDemo() + remove the box
     Dash.on("metric", () => { stopDemo(false); brushG.call(brush.move, null); });   // dots move: stop the demo, drop the brush box
 
+    // [HOVER] / [CLICK] on a dot: handled by hoverPin() in shared/dashboard.js
     Dash.hoverPin(dots, (d) => {
       const diff = Math.round(d[outcome] - test(outcome).fit(d.balance));
       return Dash.medTip(d, [["H1 − SERT", fmt.signed(d.balance)],

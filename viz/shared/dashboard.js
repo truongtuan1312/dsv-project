@@ -6,6 +6,17 @@
 // D3 techniques used here: d3.dispatch (event bus between views), d3.csv, keyed joins,
 // shared transitions, d3.pointer + d3.Delaunay (nearest-dot hover), ResizeObserver re-render.
 
+// ---- EVENT MAP: what gets called when the user does something ----
+// Search for [CLICK], [HOVER], [DRAG], [KEY] or [AUTO] to jump to each handler.
+//   Show switch (Felt sleepy / Trouble sleeping) -> setMetric()
+//   Top tabs and "Open" button                   -> go() -> setMode()
+//   "How to read" button                         -> inline function in panel()
+//   A dot, or a heatmap row                      -> toggleSelect()
+//   A group name (View 3)                        -> select()            (communication.js)
+//   Drag a box on the scatterplot (View 2)       -> select()            (confirmation.js)
+//   "Shuffle the data" button (View 2)           -> startDemo()/stopDemo() (confirmation.js)
+//   "Clear" button or Esc key                    -> clearSelection()
+
 const Dash = (() => {
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
@@ -203,9 +214,13 @@ const Dash = (() => {
 
   function hoverPin(selection, html) {
     link(selection).classed("hoverable", true)
+      // [HOVER] mouse enters a mark -> setFocus() + showTip()
       .on("pointerenter.dash", function (e, d) { setFocus(d.drug, this); showTip(e, html(d)); })
+      // [HOVER] mouse moves on the mark -> moveTip()
       .on("pointermove.dash", moveTip)
+      // [HOVER] mouse leaves -> setFocus(null) + hideTip()
       .on("pointerleave.dash", () => { setFocus(null); hideTip(); })
+      // [CLICK] on a dot / heatmap row -> toggleSelect() -> applyHighlight()
       .on("click.dash", (e, d) => { e.stopPropagation(); toggleSelect(d.drug); });
     return selection;
   }
@@ -216,6 +231,8 @@ const Dash = (() => {
     let last = null;
     const leave = () => { if (last) { last = null; setFocus(null); } hideTip(); };
     target.classed("hover-surface", true)
+      // Note: no view calls hoverNearest() at the moment, so the handlers below never run.
+      // [HOVER] mouse moves over the area -> setFocus() + showTip() for the nearest dot
       .on("pointermove.dash", function (e) {
         const pts = items();
         if (!pts.length) return leave();
@@ -227,6 +244,7 @@ const Dash = (() => {
         showTip(e, html(d));
       })
       .on("pointerleave.dash", leave)
+      // [CLICK] near a dot -> toggleSelect()
       .on("click.dash", (e) => { if (last) { e.stopPropagation(); toggleSelect(last.drug); } });
   }
 
@@ -257,6 +275,7 @@ const Dash = (() => {
     }
     const list = names.length <= 3 ? names.map((n) => `<b>${n}</b>`).join(", ") : `<b>${names.length} medicines</b>`;
     bar.classed("has-selection", true).html(`Highlighted: ${list} <button type="button">Clear ✕</button>`);
+    // [CLICK] "Clear" button -> clearSelection()
     bar.select("button").on("click", clearSelection);
   }
 
@@ -265,6 +284,8 @@ const Dash = (() => {
     if (label) container.append("span").attr("class", "toggle-label").text(label);
     container.selectAll("button").data(options).join("button").attr("type", "button")
       .text((o) => o.label).classed("active", (o, i) => (activeKey ? o.key === activeKey : i === 0))
+      // [CLICK] Show switch -> onPick(), which is setMetric() (passed in by start())
+      // setMetric() -> each view's update() -> "metric" event -> applyHighlight()
       .on("click", function (e, o) {
         container.selectAll("button").classed("active", (p) => p === o);
         onPick(o.key);
@@ -308,6 +329,7 @@ const Dash = (() => {
     renderTakeaways(body.append("ul").attr("class", "takeaways"), takeaways[id], isOverview());
     if (isOverview()) {
       body.append("button").attr("type", "button").attr("class", "more-btn")
+        // [CLICK] not reachable now: index.html has no #insights-body, so this button is never created
         .text("Details in the full view →").on("click", () => go(id));
     }
     body.style("opacity", 0).transition().duration(200).style("opacity", 1);
@@ -342,11 +364,13 @@ const Dash = (() => {
     const info = actions.append("button").attr("type", "button").attr("class", "info-btn")
       .attr("aria-expanded", "false").text("How to read");
     actions.append("button").attr("type", "button").attr("class", "info-btn open-btn")
+      // [CLICK] "Open" button -> go() -> "hashchange" event -> setMode()
       .attr("title", "Open this view on its own").text("Open ⤢").on("click", (e) => { e.stopPropagation(); go(v.id); });
 
     const pop = s.append("div").attr("class", "howto-pop").attr("hidden", true);
     pop.append("ul").selectAll("li").data(v.howToRead || []).join("li").html((d) => `<b>${d[0]}</b> ${d[1]}`);
     pop.append("p").attr("class", "view-source").html(`${v.source || ""}<br><span class="view-owner">Owner: ${v.owner || "—"}</span>`);
+    // [CLICK] "How to read" button -> runs this function (shows / hides the popup)
     info.on("click", (e) => {
       e.stopPropagation();
       const open = pop.attr("hidden") !== null;
@@ -357,6 +381,7 @@ const Dash = (() => {
     });
 
     // Overview: point at a panel for a moment and the right-hand column shows its takeaways.
+    // [HOVER] mouse stays on a panel for 350 ms (overview only) -> showTab()
     s.on("pointerenter", () => {
       if (!isOverview()) return;
       clearTimeout(tabTimer); tabTimer = setTimeout(() => showTab(v.id), 350);
@@ -402,9 +427,11 @@ const Dash = (() => {
     const modes = [{ id: "overview", label: "All views" }]
       .concat(views.map((v, i) => ({ id: v.id, label: `<span class="num">${i + 1}</span>${v.kind}` })));
     d3.select("#mode-nav").selectAll("button").data(modes).join("button").attr("type", "button")
+      // [CLICK] top tabs (All views, 1, 2, 3) -> go() -> "hashchange" event -> setMode()
       .html((m) => m.label).on("click", (e, m) => go(m.id));
     d3.select("#insight-tabs").selectAll("button").data(views).join("button").attr("type", "button")
       .html((v, i) => `<span class="num">${i + 1}</span>${v.kind}`)
+      // [CLICK] not reachable now: index.html has no #insight-tabs, so these buttons are never created
       .on("click", (e, v) => (isOverview() ? showTab(v.id) : go(v.id)));
 
     let data = [];
@@ -434,17 +461,21 @@ const Dash = (() => {
         if (activeTab === v.id) showTab(v.id, true);
       };
       v._redraw();
+      // [AUTO] panel changes size -> _redraw() -> renderView() -> the view's render()
       new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(v._redraw, 120); }).observe(node);
     });
     showTab(isOverview() ? views[0].id : state.mode, true);
 
+    // [AUTO] URL hash changes (top tabs, "Open", browser Back) -> setMode()
     window.addEventListener("hashchange", () => setMode((location.hash || "#overview").slice(1)));
     // Esc clears the highlight; a click outside closes "How to read".
+    // [KEY] Esc -> closes popups + clearSelection()
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       d3.selectAll(".howto-pop").attr("hidden", true);
       clearSelection();
     });
+    // [CLICK] anywhere outside a popup -> closes "How to read"
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".howto-pop")) d3.selectAll(".howto-pop").attr("hidden", true);
     });
